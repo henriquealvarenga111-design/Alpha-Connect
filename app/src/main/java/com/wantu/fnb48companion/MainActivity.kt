@@ -10,13 +10,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioManager
-import android.media.ToneGenerator
-import android.view.KeyEvent
-import android.Manifest.permission.RECORD_AUDIO
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import android.view.KeyEvent
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
@@ -30,10 +28,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btStatus: TextView
     private lateinit var batteryText: TextView
     private lateinit var lastSeenText: TextView
-    private lateinit var toggleTransparency: ToggleButton
     private lateinit var toggleNotifReader: ToggleButton
     private lateinit var btnSpeakBattery: Button
-    private lateinit var btnAlarm: Button
     private lateinit var btnPrevious: Button
     private lateinit var btnPlayPause: Button
     private lateinit var btnNext: Button
@@ -41,26 +37,13 @@ class MainActivity : AppCompatActivity() {
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
-    private var alarmThread: Thread? = null
-    @Volatile private var alarmPlaying = false
     private var receiverRegistered = false
-
     private val prefs by lazy { getSharedPreferences("fnb48", Context.MODE_PRIVATE) }
     private var bluetoothAdapter: BluetoothAdapter? = null
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { checkConnectedDevices() }
-
-    private val micPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) startTransparency()
-        else {
-            toggleTransparency.isChecked = false
-            Toast.makeText(this, "Permissão de microfone necessária para o áudio ambiente.", Toast.LENGTH_LONG).show()
-        }
-    }
 
     private val btReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -79,8 +62,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                     btStatus.text = "Fone desconectado"
-                    batteryText.text = "Desconectado"
-                    prefs.edit().remove("battery_level").putLong("last_disconnect", System.currentTimeMillis()).apply()
+                    batteryText.text = "Indisponível"
+                    prefs.edit().putLong("last_disconnect", System.currentTimeMillis()).apply()
                     updateLastSeen()
                     speak("Fone desconectado")
                 }
@@ -95,10 +78,8 @@ class MainActivity : AppCompatActivity() {
         btStatus = findViewById(R.id.btStatus)
         batteryText = findViewById(R.id.batteryText)
         lastSeenText = findViewById(R.id.lastSeenText)
-        toggleTransparency = findViewById(R.id.toggleTransparency)
         toggleNotifReader = findViewById(R.id.toggleNotifReader)
         btnSpeakBattery = findViewById(R.id.btnSpeakBattery)
-        btnAlarm = findViewById(R.id.btnAlarm)
         btnPrevious = findViewById(R.id.btnPrevious)
         btnPlayPause = findViewById(R.id.btnPlayPause)
         btnNext = findViewById(R.id.btnNext)
@@ -114,27 +95,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnSpeakBattery.setOnClickListener {
-            val level = prefs.getInt("battery_level", -1)
-            if (level in 0..100) speak("A bateria do fone está em $level por cento.")
-            else speak("O nível de bateria do fone não está disponível pelo Android.")
+            speak("O nível de bateria do FN-B48 não está disponível pelo Android.")
         }
-        btnAlarm.setOnClickListener { toggleAlarm() }
         btnPrevious.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
         btnPlayPause.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
         btnNext.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) }
-        btnTestNotification.setOnClickListener { speak("Este é um teste do leitor de notificações do FN-B48 Companion.") }
-
-        toggleTransparency.isChecked = false
-        toggleTransparency.setOnCheckedChangeListener { _, checked ->
-            if (checked) {
-                if (ContextCompat.checkSelfPermission(this, RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                    startTransparency()
-                } else {
-                    micPermissionLauncher.launch(RECORD_AUDIO)
-                }
-            } else {
-                stopService(Intent(this, TransparencyService::class.java))
-            }
+        btnTestNotification.setOnClickListener {
+            speak("Este é um teste do leitor de notificações do FN-B48 Companion.")
         }
 
         toggleNotifReader.isChecked = prefs.getBoolean("notif_reader_on", false) &&
@@ -151,8 +118,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         updateLastSeen()
-        val savedBattery = prefs.getInt("battery_level", -1)
-        batteryText.text = if (savedBattery in 0..100) "$savedBattery%" else "Indisponível"
+        batteryText.text = "Indisponível"
         registerBluetoothReceiver()
         checkPermissions()
     }
@@ -197,19 +163,9 @@ class MainActivity : AppCompatActivity() {
             val headset = adapter.getProfileConnectionState(BluetoothProfile.HEADSET)
             val connected = a2dp == BluetoothProfile.STATE_CONNECTED || headset == BluetoothProfile.STATE_CONNECTED
             btStatus.text = if (connected) "Fone conectado via Bluetooth" else "Nenhum fone conectado"
-            if (!connected) batteryText.text = "Indisponível"
+            batteryText.text = "Indisponível"
         } catch (_: SecurityException) {
             btStatus.text = "Permissão Bluetooth necessária"
-        }
-    }
-
-    private fun startTransparency() {
-        try {
-            ContextCompat.startForegroundService(this, Intent(this, TransparencyService::class.java))
-            Toast.makeText(this, "Áudio ambiente iniciado. Use volume baixo no primeiro teste.", Toast.LENGTH_LONG).show()
-        } catch (_: Exception) {
-            toggleTransparency.isChecked = false
-            Toast.makeText(this, "Não foi possível iniciar o áudio ambiente.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -218,7 +174,7 @@ class MainActivity : AppCompatActivity() {
         lastSeenText.text = if (last > 0) {
             val fmt = java.text.SimpleDateFormat("dd/MM/yyyy 'às' HH:mm", Locale("pt", "BR"))
             "Última desconexão: ${fmt.format(java.util.Date(last))}"
-        } else "Última desconexão: nunca"
+        } else "Última desconexão: ainda não registrada"
     }
 
     private fun speak(text: String) {
@@ -231,30 +187,6 @@ class MainActivity : AppCompatActivity() {
         audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
     }
 
-    private fun toggleAlarm() {
-        if (alarmPlaying) {
-            alarmPlaying = false
-            btnAlarm.text = "Tocar alarme de busca"
-            return
-        }
-        alarmPlaying = true
-        btnAlarm.text = "Parar alarme"
-        alarmThread = Thread {
-            val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
-            try {
-                while (alarmPlaying) {
-                    tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 450)
-                    Thread.sleep(650)
-                }
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-            } finally {
-                tone.release()
-                runOnUiThread { btnAlarm.text = "Tocar alarme de busca" }
-            }
-        }.also { it.start() }
-    }
-
     override fun onResume() {
         super.onResume()
         if (::toggleNotifReader.isInitialized) {
@@ -265,7 +197,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        alarmPlaying = false
         if (receiverRegistered) unregisterReceiver(btReceiver)
         tts?.shutdown()
         super.onDestroy()
