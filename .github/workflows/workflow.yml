@@ -1,6 +1,9 @@
 name: Build FN-B48 Companion APK
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       variant:
@@ -19,18 +22,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      BUILD_VARIANT: ${{ inputs.variant }}
+      BUILD_VARIANT: ${{ inputs.variant || 'debug' }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # The source module must be committed before an APK can be built.
       - name: Verify Android app module
         shell: bash
         run: |
           if [[ ! -f app/build.gradle.kts && ! -f app/build.gradle ]]; then
-            echo "::error title=Android app module missing::The repository does not contain app/build.gradle.kts or app/build.gradle. Commit the existing app/ folder from the local AndroidFN-B48 project before building the APK."
+            echo "::error title=Android app module missing::The repository does not contain an Android app module."
             exit 1
           fi
 
@@ -48,8 +50,6 @@ jobs:
         run: |
           sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
 
-      # AGP 8.5.2 requires Gradle 8.7. Use the installed Gradle CLI because
-      # this repository currently has no Unix Gradle Wrapper.
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -59,18 +59,13 @@ jobs:
         shell: bash
         run: |
           case "$BUILD_VARIANT" in
-            debug)
-              GRADLE_TASK="assembleDebug"
-              ;;
-            release)
-              GRADLE_TASK="assembleRelease"
-              ;;
+            debug) GRADLE_TASK="assembleDebug" ;;
+            release) GRADLE_TASK="assembleRelease" ;;
             *)
               echo "::error::Unsupported build variant: $BUILD_VARIANT"
               exit 1
               ;;
           esac
-
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           gradle "$GRADLE_TASK" --no-daemon
 
@@ -87,7 +82,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: FN-B48-Companion-${{ inputs.variant }}
-          path: app/build/outputs/apk/${{ inputs.variant }}/*.apk
+          name: FN-B48-Companion-${{ env.BUILD_VARIANT }}
+          path: app/build/outputs/apk/${{ env.BUILD_VARIANT }}/*.apk
           if-no-files-found: error
           retention-days: 30
