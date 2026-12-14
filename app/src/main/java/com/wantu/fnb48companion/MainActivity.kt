@@ -364,7 +364,18 @@ class MainActivity : AppCompatActivity() {
         section(settingsPage, "Compatibilidade do FN-B48")
         infoCard(settingsPage, "Recursos não expostos pelo fone", "O FN-B48 não disponibiliza comandos confirmados para equalizador interno, ANC/transparência, personalização de gestos, bateria ou atualização de firmware. Esses controles não serão simulados.")
 
-        val nav = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(surface); elevation=12f; setPadding(0,2,0,2); minimumHeight=(76*resources.displayMetrics.density).toInt() }
+        val nav = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(surface); elevation=12f; setPadding(0,dp(5),0,dp(8)); minimumHeight=dp(76) }
+        window.navigationBarColor=surface
+        if(android.os.Build.VERSION.SDK_INT>=26) {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if(dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(nav) { view, insets ->
+            val bottom=insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            view.setPadding(0,dp(5),0,bottom+dp(8))
+            view.layoutParams=view.layoutParams.apply { height=dp(76)+bottom }
+            insets
+        }
         val names = listOf("Início","Atividade","Ajustes")
         val icons = listOf("⌂","◷","⚙")
         fun select(index: Int) {
@@ -392,6 +403,8 @@ class MainActivity : AppCompatActivity() {
         content.addView(shell)
         select(prefs.getInt("selected_tab",0).coerceIn(0,2))
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun accentColor(key: String): Int = when(key) { "green" -> android.graphics.Color.rgb(46,125,92); "purple" -> android.graphics.Color.rgb(126,87,194); "orange" -> android.graphics.Color.rgb(197,112,48); "pink" -> android.graphics.Color.rgb(190,86,132); else -> android.graphics.Color.rgb(75,112,150) }
 
