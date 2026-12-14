@@ -150,7 +150,6 @@ class MainActivity : AppCompatActivity() {
 
         updateLastSeen()
         refreshDashboard()
-        batteryText.text = "Indisponível"
         registerBluetoothReceiver()
         checkPermissions()
     }
