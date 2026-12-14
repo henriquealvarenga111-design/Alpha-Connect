@@ -1,170 +1,291 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0F172A"
+    android:background="@color/surface"
     android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="28dp"
+        android:paddingBottom="28dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="FN-B48 Companion"
-            android:textColor="#22D3EE"
-            android:textSize="24sp"
+            android:text="FN-B48 COMPANION"
+            android:textColor="@color/accent"
+            android:textSize="11sp"
             android:textStyle="bold"
-            android:layout_marginBottom="4dp" />
+            android:letterSpacing="0.16" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Seu fone, sob controle."
+            android:textColor="@color/text_primary"
+            android:textSize="27sp"
+            android:textStyle="bold"
+            android:layout_marginTop="7dp" />
 
         <TextView
             android:id="@+id/btStatus"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Verificando fone..."
-            android:textColor="#94A3B8"
+            android:text="Verificando conexão..."
+            android:textColor="@color/text_secondary"
             android:textSize="14sp"
-            android:layout_marginBottom="20dp" />
+            android:layout_marginTop="7dp"
+            android:layout_marginBottom="22dp" />
 
-        <!-- Bateria -->
-        <LinearLayout
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#1E293B"
-            android:padding="18dp"
-            android:layout_marginBottom="14dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="BATERIA DO FONE"
-                android:textColor="#64748B"
-                android:textSize="12sp"
-                android:letterSpacing="0.1" />
-
-            <TextView
-                android:id="@+id/batteryText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="--%"
-                android:textColor="#22D3EE"
-                android:textSize="40sp"
-                android:textStyle="bold"
-                android:layout_marginTop="6dp" />
-
-            <Button
-                android:id="@+id/btnSpeakBattery"
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="@color/card"
+            app:cardCornerRadius="20dp"
+            app:strokeColor="@color/card_stroke"
+            app:strokeWidth="1dp">
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Falar bateria em voz alta"
-                android:layout_marginTop="10dp" />
-        </LinearLayout>
+                android:orientation="vertical"
+                android:padding="18dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="CONTROLES DE MÚSICA"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.12" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center"
+                    android:layout_marginTop="12dp">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnPrevious"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_weight="1"
+                        android:text="Anterior"
+                        android:textAllCaps="false"
+                        android:textSize="12sp"
+                        app:cornerRadius="14dp"
+                        app:strokeColor="@color/card_stroke" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnPlayPause"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_weight="1.15"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginEnd="8dp"
+                        android:text="Play / pausa"
+                        android:textAllCaps="false"
+                        android:textSize="12sp"
+                        app:cornerRadius="14dp"
+                        app:backgroundTint="@color/accent"
+                        android:textColor="@color/surface" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnNext"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_weight="1"
+                        android:text="Próxima"
+                        android:textAllCaps="false"
+                        android:textSize="12sp"
+                        app:cornerRadius="14dp"
+                        app:strokeColor="@color/card_stroke" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
-        <!-- Transparência -->
-        <LinearLayout
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#1E293B"
-            android:padding="18dp"
-            android:layout_marginBottom="14dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="MODO TRANSPARÊNCIA"
-                android:textColor="#64748B"
-                android:textSize="12sp"
-                android:letterSpacing="0.1" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Escuta o ambiente pelo microfone do celular e toca no fone."
-                android:textColor="#94A3B8"
-                android:textSize="13sp"
-                android:layout_marginTop="6dp" />
-
-            <ToggleButton
-                android:id="@+id/toggleTransparency"
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="@color/card"
+            app:cardCornerRadius="20dp"
+            app:strokeColor="@color/card_stroke"
+            app:strokeWidth="1dp">
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textOn="Transparência ATIVA"
-                android:textOff="Transparência DESLIGADA"
-                android:layout_marginTop="10dp" />
-        </LinearLayout>
+                android:orientation="vertical"
+                android:padding="18dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="BATERIA"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.12" />
+                <TextView
+                    android:id="@+id/batteryText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Indisponível"
+                    android:textColor="@color/text_primary"
+                    android:textSize="28sp"
+                    android:textStyle="bold"
+                    android:layout_marginTop="9dp" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="O nível aparece aqui quando o Android recebe essa informação do fone."
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    android:layout_marginTop="4dp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSpeakBattery"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Ouvir status da bateria"
+                    android:textAllCaps="false"
+                    android:layout_marginTop="12dp"
+                    app:cornerRadius="14dp"
+                    app:backgroundTint="@color/button_secondary" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
-        <!-- Localizador -->
-        <LinearLayout
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#1E293B"
-            android:padding="18dp"
-            android:layout_marginBottom="14dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="LOCALIZADOR DE FONE"
-                android:textColor="#64748B"
-                android:textSize="12sp"
-                android:letterSpacing="0.1" />
-
-            <TextView
-                android:id="@+id/lastSeenText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Última desconexão: nunca"
-                android:textColor="#94A3B8"
-                android:textSize="13sp"
-                android:layout_marginTop="6dp" />
-
-            <Button
-                android:id="@+id/btnAlarm"
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="@color/card"
+            app:cardCornerRadius="20dp"
+            app:strokeColor="@color/card_stroke"
+            app:strokeWidth="1dp">
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Tocar alarme de busca"
-                android:layout_marginTop="10dp" />
-        </LinearLayout>
+                android:orientation="vertical"
+                android:padding="18dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ÁUDIO AMBIENTE EXPERIMENTAL"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.08" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Usa o microfone do celular e tenta reproduzir o som no fone. Não é o modo de transparência nativo do FN-B48."
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    android:layout_marginTop="7dp" />
+                <ToggleButton
+                    android:id="@+id/toggleTransparency"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:textOn="Áudio ambiente ligado"
+                    android:textOff="Iniciar áudio ambiente"
+                    android:layout_marginTop="12dp"
+                    android:backgroundTint="@color/button_secondary"
+                    android:textColor="@color/text_primary" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
-        <!-- Leitor de notificações -->
-        <LinearLayout
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#1E293B"
-            android:padding="18dp"
-            android:layout_marginBottom="30dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="LEITOR DE NOTIFICAÇÕES"
-                android:textColor="#64748B"
-                android:textSize="12sp"
-                android:letterSpacing="0.1" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Lê mensagens recebidas no fone quando ele está conectado."
-                android:textColor="#94A3B8"
-                android:textSize="13sp"
-                android:layout_marginTop="6dp" />
-
-            <ToggleButton
-                android:id="@+id/toggleNotifReader"
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="@color/card"
+            app:cardCornerRadius="20dp"
+            app:strokeColor="@color/card_stroke"
+            app:strokeWidth="1dp">
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textOn="Leitor ATIVO"
-                android:textOff="Leitor DESLIGADO"
-                android:layout_marginTop="10dp" />
-        </LinearLayout>
+                android:orientation="vertical"
+                android:padding="18dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="LOCALIZAR FONE"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.12" />
+                <TextView
+                    android:id="@+id/lastSeenText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Última desconexão: nunca"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    android:layout_marginTop="7dp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAlarm"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Tocar alarme de busca"
+                    android:textAllCaps="false"
+                    android:layout_marginTop="12dp"
+                    app:cornerRadius="14dp"
+                    app:backgroundTint="@color/button_secondary" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="@color/card"
+            app:cardCornerRadius="20dp"
+            app:strokeColor="@color/card_stroke"
+            app:strokeWidth="1dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="LEITOR DE NOTIFICAÇÕES"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.12" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Lê notificações em voz alta quando há uma saída Bluetooth disponível."
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    android:layout_marginTop="7dp" />
+                <ToggleButton
+                    android:id="@+id/toggleNotifReader"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:textOn="Leitor ativado"
+                    android:textOff="Ativar leitor"
+                    android:layout_marginTop="12dp"
+                    android:backgroundTint="@color/button_secondary"
+                    android:textColor="@color/text_primary" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="FN-B48 Companion · versão experimental"
+            android:textColor="@color/text_secondary"
+            android:textSize="11sp"
+            android:gravity="center"
+            android:layout_marginTop="8dp" />
     </LinearLayout>
 </ScrollView>
