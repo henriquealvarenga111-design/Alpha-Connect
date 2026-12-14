@@ -46,7 +46,7 @@ jobs:
       - name: Install Android platform and build tools
         shell: bash
         run: |
-          yes | sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
 
       # AGP 8.5.2 requires Gradle 8.7. Use the installed Gradle CLI because
       # this repository currently has no Unix Gradle Wrapper.
