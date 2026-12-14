@@ -28,13 +28,14 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
         val prefs = getSharedPreferences("fnb48", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("notif_reader_on", false) || !ttsReady) return
+        if (!prefs.getBoolean("notif_reader_on", false) || prefs.getBoolean("reader_muted", false) || !ttsReady) return
         if (sbn.packageName == packageName || sbn.isOngoing) return
         if (sbn.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0) return
         val extras = sbn.notification.extras
-        if (sbn.notification.category == android.app.Notification.CATEGORY_TRANSPORT ||
+        if (prefs.getBoolean("ignore_media_notifications", true) &&
+            (sbn.notification.category == android.app.Notification.CATEGORY_TRANSPORT ||
             extras.containsKey(android.app.Notification.EXTRA_MEDIA_SESSION) ||
-            isKnownMediaPackage(sbn.packageName)) return
+            isKnownMediaPackage(sbn.packageName))) return
         if (!isBluetoothAudioOutputActive()) return
 
         val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() } ?: return
