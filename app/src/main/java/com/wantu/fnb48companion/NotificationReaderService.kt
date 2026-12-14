@@ -76,8 +76,9 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
                     (it.height * ratio).toInt().coerceAtLeast(1), true)
             } else it
         }
+        val isPlaying = activeController()?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
         val intent = Intent(ACTION_NOW_PLAYING).setPackage(packageName)
-            .putExtra("title", title).putExtra("artist", artist)
+            .putExtra("title", title).putExtra("artist", artist).putExtra("playing", isPlaying)
         if (art != null) intent.putExtra("art", art)
         sendBroadcast(intent)
     }
