@@ -148,12 +148,12 @@ class MainActivity : AppCompatActivity() {
         checkReadMessage.isChecked = prefs.getBoolean("reader_announce_message", true)
         checkReadApp.setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("reader_announce_app", checked).apply() }
         checkReadMessage.setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("reader_announce_message", checked).apply() }
-        speechRate.max = 10
-        speechRate.progress = prefs.getInt("reader_speed", 10).coerceIn(5, 15) - 5
+        speechRate.max = 100
+        speechRate.progress = (prefs.getInt("reader_speed", 10).coerceIn(5, 15) - 5) * 10
         updateSpeechRateLabel()
         speechRate.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val rate = progress + 5
+                val rate = 5 + (progress / 10)
                 prefs.edit().putInt("reader_speed", rate).apply()
                 updateSpeechRateLabel()
             }
@@ -301,14 +301,14 @@ class MainActivity : AppCompatActivity() {
         speedBox.addView(speedValue)
         speedBox.addView(TextView(this).apply { text="Ajuste a velocidade em que as mensagens são lidas."; textSize=12f; setTextColor(secondary); setPadding(0,4,0,4) })
         val speedSeek=SeekBar(this).apply {
-            max=10; progress=prefs.getInt("reader_speed",10).coerceIn(5,15)-5; splitTrack=false; setPadding(4,8,4,8)
+            max=100; progress=(prefs.getInt("reader_speed",10).coerceIn(5,15)-5)*10; splitTrack=false; setPadding(4,8,4,8)
             progressTintList=android.content.res.ColorStateList.valueOf(accent); thumbTintList=android.content.res.ColorStateList.valueOf(accent); progressBackgroundTintList=android.content.res.ColorStateList.valueOf(stroke)
             setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
-                    val rate=p+5
+                    val rate=5+(p/10)
                     prefs.edit().putInt("reader_speed",rate).apply()
                     speedValue.text="Velocidade da fala · "+(rate/10f).toString()+"x"
-                    if (::speechRate.isInitialized) speechRate.progress=p
+                    if (::speechRate.isInitialized) speechRate.progress=p*10
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
@@ -382,7 +382,7 @@ class MainActivity : AppCompatActivity() {
     private fun accentColor(key: String): Int = when(key) { "green" -> android.graphics.Color.rgb(46,125,92); "purple" -> android.graphics.Color.rgb(126,87,194); "orange" -> android.graphics.Color.rgb(197,112,48); "pink" -> android.graphics.Color.rgb(190,86,132); else -> android.graphics.Color.rgb(75,112,150) }
 
     private fun updateSpeechRateLabel() {
-        speechRateLabel.text = "Velocidade da voz: ${((speechRate.progress + 5) / 10f).let { String.format(Locale.getDefault(), "%.1fx", it) }}"
+        speechRateLabel.text = "Velocidade da voz: ${((5 + (speechRate.progress / 10)) / 10f).let { String.format(Locale.getDefault(), "%.1fx", it) }}"
     }
 
     private fun registerBluetoothReceiver() {
