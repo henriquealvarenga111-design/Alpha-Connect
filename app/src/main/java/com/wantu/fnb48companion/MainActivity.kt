@@ -17,6 +17,11 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.KeyEvent
 import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.FrameLayout
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
 import android.widget.CompoundButton
 import android.widget.SeekBar
 import android.widget.TextView
@@ -87,6 +92,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        installTabNavigation()
 
         btStatus = findViewById(R.id.btStatus)
         lastSeenText = findViewById(R.id.lastSeenText)
@@ -152,6 +158,126 @@ class MainActivity : AppCompatActivity() {
         refreshDashboard()
         registerBluetoothReceiver()
         checkPermissions()
+    }
+
+    private fun installTabNavigation() {
+        val content = findViewById<FrameLayout>(android.R.id.content)
+        val home = content.getChildAt(0) as View
+        content.removeAllViews()
+        val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(android.graphics.Color.rgb(244,245,247)) }
+        val pages = FrameLayout(this)
+        shell.addView(pages, LinearLayout.LayoutParams(-1, 0, 1f))
+        pages.addView(home, FrameLayout.LayoutParams(-1, -1))
+        val statsPage = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(28, 36, 28, 24)
+            visibility = View.GONE
+        }
+        val settingsPage = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 28, 24, 24)
+            visibility = View.GONE
+        }
+        fun heading(parent: LinearLayout, title: String, subtitle: String? = null) {
+            parent.addView(TextView(this).apply { text = title; textSize = 28f; setTextColor(android.graphics.Color.rgb(25,32,42)); setTypeface(null, android.graphics.Typeface.BOLD) })
+            if (subtitle != null) parent.addView(TextView(this).apply { text = subtitle; textSize = 14f; setTextColor(android.graphics.Color.DKGRAY); setPadding(0,8,0,20) })
+        }
+        fun statCard(label: String, source: TextView): TextView {
+            val card = com.google.android.material.card.MaterialCardView(this).apply {
+                radius = 24f; cardElevation = 0f; setCardBackgroundColor(android.graphics.Color.WHITE)
+                strokeWidth = 1; strokeColor = android.graphics.Color.rgb(224,226,230)
+            }
+            val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20,18,20,18) }
+            inner.addView(TextView(this).apply { text = label.uppercase(); textSize = 12f; setTextColor(android.graphics.Color.GRAY); setTypeface(null,1) })
+            val value = TextView(this).apply { text = source.text; textSize = 16f; setTextColor(android.graphics.Color.rgb(25,32,42)); setPadding(0,10,0,0) }
+            inner.addView(value); card.addView(inner)
+            statsPage.addView(card, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = 14 })
+            return value
+        }
+        heading(statsPage, "Sua atividade", "Resumo de conexão e funcionamento do FN-B48.")
+        val statUsage = statCard("Tempo conectado", usageStats)
+        val statHistory = statCard("Histórico recente", historyText)
+        val statDiagnostics = statCard("Diagnóstico", diagnosticText)
+        val statsScroll = android.widget.ScrollView(this).apply { addView(statsPage) }
+        pages.addView(statsScroll, FrameLayout.LayoutParams(-1,-1))
+        heading(settingsPage, "Configurações", "Personalize o comportamento do seu FN-B48 Companion.")
+        fun settingSwitch(title: String, key: String, default: Boolean, onChanged: ((Boolean)->Unit)? = null) {
+            val sw = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+                text = title; textSize = 15f; setTextColor(android.graphics.Color.rgb(28,35,44))
+                isChecked = prefs.getBoolean(key, default)
+                setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply(); onChanged?.invoke(checked) }
+            }
+            settingsPage.addView(sw, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = 8 })
+        }
+        settingSwitch("Leitor de notificações", "notif_reader_on", false) {
+            if (it && !NotificationReaderService.isListenerEnabled(this)) {
+                prefs.edit().putBoolean("notif_reader_on", false).apply()
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+            if (::toggleNotifReader.isInitialized) toggleNotifReader.isChecked = prefs.getBoolean("notif_reader_on", false)
+        }
+        settingSwitch("Anunciar nome do aplicativo", "reader_announce_app", true) { if (::checkReadApp.isInitialized) checkReadApp.isChecked = it }
+        settingSwitch("Ler conteúdo das mensagens", "reader_announce_message", true) { if (::checkReadMessage.isInitialized) checkReadMessage.isChecked = it }
+        settingSwitch("Avisos por voz ao conectar/desconectar", "connection_voice_alerts", true)
+        settingSwitch("Ignorar notificações de mídia", "ignore_media_notifications", true)
+        settingsPage.addView(TextView(this).apply { text = "Velocidade da fala"; textSize = 16f; setTypeface(null,1); setTextColor(android.graphics.Color.rgb(28,35,44)); setPadding(0,18,0,4) })
+        val rate = SeekBar(this).apply { max = 15; progress = prefs.getInt("reader_speed",10).coerceIn(5,20)-5
+            setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) { prefs.edit().putInt("reader_speed",p+5).apply(); if (::speechRate.isInitialized) speechRate.progress=p }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        settingsPage.addView(rate)
+        fun actionButton(label: String, action: () -> Unit) {
+            settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
+                text = label; isAllCaps = false; setOnClickListener { action() }
+            }, LinearLayout.LayoutParams(-1,-2).apply { topMargin = 8 })
+        }
+        actionButton("Permissão de acesso às notificações") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        actionButton("Abrir configurações de Bluetooth") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
+        actionButton("Zerar histórico e estatísticas") {
+            prefs.edit().putLong("total_connected_ms",0L).putInt("connection_count",0)
+                .putLong("active_session_start",0L).putString("connection_history","[]").apply()
+            refreshDashboard()
+            statUsage.text = usageStats.text; statHistory.text = historyText.text
+            Toast.makeText(this,"Histórico zerado",Toast.LENGTH_SHORT).show()
+        }
+        val settingsScroll = android.widget.ScrollView(this).apply { addView(settingsPage); visibility = View.GONE }
+        pages.addView(settingsScroll, FrameLayout.LayoutParams(-1,-1))
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            setBackgroundColor(android.graphics.Color.WHITE); elevation = 10f
+        }
+        val labels = listOf("⌂\\nInício", "◷\\nAtividade", "⚙\\nAjustes")
+        val buttons = mutableListOf<TextView>()
+        fun selectTab(index: Int) {
+            home.visibility = if(index==0) View.VISIBLE else View.GONE
+            statsScroll.visibility = if(index==1) View.VISIBLE else View.GONE
+            settingsScroll.visibility = if(index==2) View.VISIBLE else View.GONE
+            buttons.forEachIndexed { i,b -> b.setTextColor(if(i==index) android.graphics.Color.rgb(38,54,70) else android.graphics.Color.GRAY); b.alpha=if(i==index)1f else .62f }
+            if(index==1) { refreshDashboard(); statUsage.text=usageStats.text; statHistory.text=historyText.text; statDiagnostics.text=diagnosticText.text }
+        }
+        labels.forEachIndexed { i,label ->
+            val b=TextView(this).apply { text=label; gravity=Gravity.CENTER; textSize=12f; setTypeface(null,1); setPadding(8,10,8,10); setTextColor(android.graphics.Color.GRAY) }
+            buttons.add(b); nav.addView(b,LinearLayout.LayoutParams(0,60,1f)); b.setOnClickListener { selectTab(i) }
+        }
+        shell.addView(nav); content.addView(shell)
+        var downX=0f; var downY=0f
+        shell.setOnTouchListener { _, event ->
+            when(event.action) {
+                MotionEvent.ACTION_DOWN -> { downX=event.x; downY=event.y }
+                MotionEvent.ACTION_UP -> {
+                    val dx=event.x-downX; val dy=event.y-downY
+                    if(kotlin.math.abs(dx)>90 && kotlin.math.abs(dx)>kotlin.math.abs(dy)*1.3f) {
+                        val current=when { home.visibility==View.VISIBLE -> 0; statsScroll.visibility==View.VISIBLE -> 1; else -> 2 }
+                        selectTab((current + if(dx<0) 1 else -1).coerceIn(0,2))
+                    }
+                }
+            }
+            false
+        }
+        selectTab(0)
     }
 
     private fun updateSpeechRateLabel() {
