@@ -49,7 +49,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var speechRate: SeekBar
     private lateinit var speechRateLabel: TextView
         private lateinit var btnPrevious: Button
-    private lateinit var btnPlayPause: Button
+    private lateinit var btnPlayPause: com.google.android.material.button.MaterialButton
     private lateinit var btnNext: Button
     private lateinit var btnTestNotification: Button
     private lateinit var btnDiagnostics: Button
