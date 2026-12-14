@@ -9,7 +9,6 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 class NotificationReaderService : NotificationListenerService(), TextToSpeech.OnInitListener {
-
     private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
     private val spokenNotifications = ConcurrentHashMap<String, Int>()
@@ -22,8 +21,7 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale("pt", "BR"))
-            ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
-                result != TextToSpeech.LANG_NOT_SUPPORTED
+            ttsReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
         }
     }
 
@@ -33,34 +31,31 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
         if (!prefs.getBoolean("notif_reader_on", false) || !ttsReady) return
         if (sbn.packageName == packageName || sbn.isOngoing) return
         if (sbn.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0) return
-
         val extras = sbn.notification.extras
-        // Ignora cartões de reprodução/mídia para não anunciar nome de música, artista ou álbum.
         if (sbn.notification.category == android.app.Notification.CATEGORY_TRANSPORT ||
             extras.containsKey(android.app.Notification.EXTRA_MEDIA_SESSION) ||
             isKnownMediaPackage(sbn.packageName)) return
-
         if (!isBluetoothAudioOutputActive()) return
 
-        val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
-            ?.takeIf { it.isNotBlank() } ?: return
-        val text = extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString()
-            ?.takeIf { it.isNotBlank() }
-            ?: extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString()
-                ?.takeIf { it.isNotBlank() }
-            ?: return
-
-        val fingerprint = 31 * title.hashCode() + text.hashCode()
-        val previous = spokenNotifications.put(sbn.key, fingerprint)
-        if (previous == fingerprint) return
+        val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() } ?: return
+        val message = (extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequence(android.app.Notification.EXTRA_TEXT))?.toString()?.takeIf { it.isNotBlank() } ?: return
+        val fingerprint = 31 * title.hashCode() + message.hashCode()
+        if (spokenNotifications.put(sbn.key, fingerprint) == fingerprint) return
 
         val appName = when {
-            sbn.packageName.contains("whatsapp", ignoreCase = true) -> "WhatsApp"
-            sbn.packageName.contains("telegram", ignoreCase = true) -> "Telegram"
-            sbn.packageName.contains("instagram", ignoreCase = true) -> "Instagram"
+            sbn.packageName.contains("whatsapp", true) -> "WhatsApp"
+            sbn.packageName.contains("telegram", true) -> "Telegram"
+            sbn.packageName.contains("instagram", true) -> "Instagram"
             else -> "um aplicativo"
         }
-        tts?.speak("Notificação de $appName. $title. $text", TextToSpeech.QUEUE_ADD, null, sbn.key)
+        val parts = mutableListOf<String>()
+        if (prefs.getBoolean("reader_announce_app", true)) parts.add("Notificação de $appName.")
+        parts.add(title)
+        if (prefs.getBoolean("reader_announce_message", true)) parts.add(message)
+        val rate = prefs.getInt("reader_speed", 10).coerceIn(5, 20) / 10f
+        tts?.setSpeechRate(rate)
+        tts?.speak(parts.joinToString(". "), TextToSpeech.QUEUE_ADD, null, sbn.key)
     }
 
     private fun isKnownMediaPackage(packageName: String): Boolean {
@@ -92,11 +87,8 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
 
     companion object {
         fun isListenerEnabled(context: Context): Boolean {
-            val enabledListeners = android.provider.Settings.Secure.getString(
-                context.contentResolver,
-                "enabled_notification_listeners"
-            )
-            return enabledListeners?.contains(context.packageName) == true
+            val enabled = android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+            return enabled?.contains(context.packageName) == true
         }
     }
 }
