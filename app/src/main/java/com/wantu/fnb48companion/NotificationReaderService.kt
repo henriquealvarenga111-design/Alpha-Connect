@@ -1,6 +1,11 @@
 package com.wantu.fnb48companion
 
 import android.content.Context
+import android.content.ComponentName
+import android.content.Intent
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
 import android.media.AudioManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -12,10 +17,62 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
     private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
     private val spokenNotifications = ConcurrentHashMap<String, Int>()
+    private lateinit var mediaSessionManager: MediaSessionManager
+    private val mediaCallback = object : MediaController.Callback() {
+        override fun onMetadataChanged(metadata: MediaMetadata?) { publishNowPlaying(metadata) }
+        override fun onPlaybackStateChanged(state: android.media.session.PlaybackState?) {
+            publishNowPlaying(activeController()?.metadata)
+        }
+    }
+    private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+        controllers?.forEach { it.registerCallback(mediaCallback) }
+        publishNowPlaying(controllers?.firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }?.metadata)
+    }
 
     override fun onCreate() {
         super.onCreate()
         tts = TextToSpeech(this, this)
+        mediaSessionManager = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        try {
+            mediaSessionManager.addOnActiveSessionsChangedListener(
+                sessionsListener, ComponentName(this, NotificationReaderService::class.java)
+            )
+            mediaSessionManager.getActiveSessions(ComponentName(this, NotificationReaderService::class.java))
+                .forEach { it.registerCallback(mediaCallback) }
+            publishNowPlaying(activeController()?.metadata)
+        } catch (_: SecurityException) {
+            publishNowPlaying(null)
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        try { mediaSessionManager.removeOnActiveSessionsChangedListener(sessionsListener) } catch (_: Exception) {}
+        publishNowPlaying(null)
+        super.onListenerDisconnected()
+    }
+
+    private fun activeController(): MediaController? {
+        return try {
+            mediaSessionManager.getActiveSessions(ComponentName(this, NotificationReaderService::class.java))
+                .firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }
+                ?: mediaSessionManager.getActiveSessions(ComponentName(this, NotificationReaderService::class.java)).firstOrNull()
+        } catch (_: SecurityException) { null }
+    }
+
+    private fun publishNowPlaying(metadata: MediaMetadata?) {
+        val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+        val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
+        val art = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+        val intent = Intent(ACTION_NOW_PLAYING).setPackage(packageName)
+            .putExtra("title", title).putExtra("artist", artist)
+        if (art != null) intent.putExtra("art", art)
+        sendBroadcast(intent)
     }
 
     override fun onInit(status: Int) {
@@ -79,6 +136,10 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
     }
 
     override fun onDestroy() {
+        try {
+            mediaSessionManager.removeOnActiveSessionsChangedListener(sessionsListener)
+            mediaSessionManager.getActiveSessions(ComponentName(this, NotificationReaderService::class.java)).forEach { it.unregisterCallback(mediaCallback) }
+        } catch (_: Exception) {}
         ttsReady = false
         tts?.stop()
         tts?.shutdown()
@@ -87,6 +148,8 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
     }
 
     companion object {
+        const val ACTION_NOW_PLAYING = "com.wantu.fnb48companion.NOW_PLAYING"
+        const val ACTION_REQUEST_NOW_PLAYING = "com.wantu.fnb48companion.REQUEST_NOW_PLAYING"
         fun isListenerEnabled(context: Context): Boolean {
             val enabled = android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
             return enabled?.contains(context.packageName) == true
