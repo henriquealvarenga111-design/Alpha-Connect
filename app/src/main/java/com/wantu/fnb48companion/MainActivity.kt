@@ -182,6 +182,7 @@ class MainActivity : AppCompatActivity() {
         val primary = if (dark) android.graphics.Color.rgb(239,243,248) else android.graphics.Color.rgb(23,33,43)
         val secondary = if (dark) android.graphics.Color.rgb(166,178,192) else android.graphics.Color.rgb(83,97,113)
         var accent = prefs.getInt("accent_custom", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE } ?: accentColor(prefs.getString("accent_color","blue") ?: "blue")
+        btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(accent)
 
         fun hideCard(view: View) {
             var p = view.parent as? View
@@ -406,12 +407,13 @@ class MainActivity : AppCompatActivity() {
         fun action(label: String, callback: () -> Unit) {
             settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply { text=label; isAllCaps=false; setOnClickListener { callback() } }, LinearLayout.LayoutParams(-1,-2).apply { topMargin=6 })
         }
-        notificationAccessAction = com.google.android.material.button.MaterialButton(this).apply {
+        val accessButton = com.google.android.material.button.MaterialButton(this).apply {
             text="Permissão de acesso às notificações"; isAllCaps=false
             visibility=if(NotificationReaderService.isListenerEnabled(this@MainActivity)) View.GONE else View.VISIBLE
             setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         }
-        settingsPage.addView(notificationAccessAction,LinearLayout.LayoutParams(-1,-2))
+        notificationAccessAction = accessButton
+        settingsPage.addView(accessButton,LinearLayout.LayoutParams(-1,-2))
         action("Abrir configurações de Bluetooth") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
         section(settingsPage, "Compatibilidade do FN-B48")
         infoCard(settingsPage, "Recursos não expostos pelo fone", "O FN-B48 não disponibiliza comandos confirmados para equalizador interno, ANC/transparência, personalização de gestos, bateria ou atualização de firmware. Esses controles não serão simulados.")
