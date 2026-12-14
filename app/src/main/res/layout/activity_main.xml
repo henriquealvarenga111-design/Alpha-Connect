@@ -276,6 +276,15 @@
                     android:layout_marginTop="12dp"
                     android:backgroundTint="@color/button_secondary"
                     android:textColor="@color/text_primary" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnTestNotification"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Testar leitura em voz alta"
+                    android:textAllCaps="false"
+                    android:layout_marginTop="8dp"
+                    app:cornerRadius="14dp"
+                    app:backgroundTint="@color/button_secondary" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
