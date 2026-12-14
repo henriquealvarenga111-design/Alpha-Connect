@@ -73,6 +73,7 @@ class MainActivity : AppCompatActivity() {
             nowPlayingTitle.text = title.ifBlank { "Nenhuma mídia em reprodução" }
             nowPlayingArtist.text = artist.ifBlank { "O título e a capa aparecerão aqui" }
             if (art != null) nowPlayingArt.setImageBitmap(art) else nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
+            updatePlayPauseIcon(intent.getBooleanExtra("playing", false))
         }
     }
 
@@ -118,8 +119,11 @@ class MainActivity : AppCompatActivity() {
         if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("theme_transition_pending", false)) {
             getSharedPreferences("fnb48", Context.MODE_PRIVATE).edit().remove("theme_transition_pending").apply()
             window.decorView.alpha = 0f
+            window.decorView.scaleX = 0.985f
+            window.decorView.scaleY = 0.985f
             window.decorView.post {
-                window.decorView.animate().alpha(1f).setDuration(240L).start()
+                window.decorView.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                    .setDuration(420L).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
             }
         }
 
@@ -163,15 +167,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnPrevious.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
-        var mediaPaused = false
-        btnPlayPause.setImageResource(R.drawable.ic_play_pause)
+        btnPrevious.setOnClickListener { sendMediaCommand("previous") }
         btnPlayPause.setOnClickListener {
-            dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
-            mediaPaused = !mediaPaused
-            btnPlayPause.setImageResource(if (mediaPaused) R.drawable.ic_play else R.drawable.ic_pause)
+            val controller = activeMediaController()
+            val playing = controller?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
+            sendMediaCommand(if (playing) "pause" else "play")
         }
-        btnNext.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) }
+        btnNext.setOnClickListener { sendMediaCommand("next") }
         btnDiagnostics.setOnClickListener { runDiagnostics() }
 
         toggleNotifReader.isChecked = prefs.getBoolean("notif_reader_on", false) &&
@@ -305,12 +307,15 @@ class MainActivity : AppCompatActivity() {
                     prefs.edit().putBoolean(key,checked).apply()
                     if (themeSwitch) {
                         prefs.edit().putBoolean("theme_transition_pending", true).apply()
-                        window.decorView.animate().alpha(0f).setDuration(180L).withEndAction {
-                            AppCompatDelegate.setDefaultNightMode(
-                                if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-                            )
-                            overridePendingTransition(0, 0)
-                        }.start()
+                        window.decorView.animate().alpha(0f).scaleX(0.985f).scaleY(0.985f)
+                            .setDuration(220L)
+                            .setInterpolator(android.view.animation.AccelerateInterpolator())
+                            .withEndAction {
+                                AppCompatDelegate.setDefaultNightMode(
+                                    if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+                                )
+                                overridePendingTransition(0, 0)
+                            }.start()
                     }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
                         button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
@@ -739,10 +744,39 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun dispatchMediaKey(keyCode: Int) {
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-        audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+    private fun activeMediaController(): android.media.session.MediaController? {
+        if (!NotificationReaderService.isListenerEnabled(this)) return null
+        return try {
+            val manager = getSystemService(Context.MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+            val sessions = manager.getActiveSessions(android.content.ComponentName(this, NotificationReaderService::class.java))
+            sessions.firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }
+                ?: sessions.firstOrNull()
+        } catch (_: Exception) { null }
+    }
+
+    private fun sendMediaCommand(command: String) {
+        val controller = activeMediaController()
+        if (controller == null) {
+            Toast.makeText(this, "Nenhum player ativo. Ative o acesso às notificações e inicie uma música.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            when (command) {
+                "previous" -> controller.transportControls.skipToPrevious()
+                "next" -> controller.transportControls.skipToNext()
+                "play" -> controller.transportControls.play()
+                "pause" -> controller.transportControls.pause()
+            }
+            android.os.Handler(mainLooper).postDelayed({ refreshNowPlaying() }, 350L)
+        } catch (_: Exception) {
+            Toast.makeText(this, "O player não aceitou esse comando.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun updatePlayPauseIcon(playing: Boolean) {
+        if (!::btnPlayPause.isInitialized) return
+        btnPlayPause.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+        btnPlayPause.contentDescription = if (playing) "Pausar" else "Reproduzir"
     }
 
     private fun refreshNowPlaying() {
@@ -763,6 +797,7 @@ class MainActivity : AppCompatActivity() {
             val art=metadata?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART)
                 ?: metadata?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
             if(art!=null) nowPlayingArt.setImageBitmap(art) else nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
+            updatePlayPauseIcon(controller?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING)
         } catch (_: SecurityException) {
             nowPlayingTitle.text="Ative o acesso às notificações para ver a mídia"
             nowPlayingArtist.text=" "
