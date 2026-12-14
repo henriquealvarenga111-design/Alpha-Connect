@@ -4,6 +4,7 @@ import android.content.Intent
 import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.content.ComponentName
 
 class NotificationReaderTileService : TileService() {
     override fun onStartListening() {
@@ -30,5 +31,6 @@ class NotificationReaderTileService : TileService() {
         qsTile?.state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         qsTile?.label = if (enabled) "Leitor ligado" else "Leitor desligado"
         qsTile?.updateTile()
+        requestListeningState(this, ComponentName(this, NotificationReaderTileService::class.java))
     }
 }
