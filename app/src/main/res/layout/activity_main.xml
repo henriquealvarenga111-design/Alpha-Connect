@@ -62,9 +62,7 @@
                 <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/checkReadMessage" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ler conteúdo da mensagem" android:textColor="@color/text_primary"/>
                 <TextView android:id="@+id/speechRateLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Velocidade da voz: 1.0x" android:textColor="@color/text_primary" android:textSize="13sp"/>
                 <SeekBar android:id="@+id/speechRate" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="15" android:progressTint="@color/accent" android:progressBackgroundTint="@color/card_stroke" android:thumbTint="@color/accent"/>
-                <com.google.android.material.button.MaterialButton android:id="@+id/btnTestNotification" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="Testar leitura em voz alta" android:textAllCaps="false" android:textColor="@color/text_primary" android:layout_marginTop="8dp" app:cornerRadius="12dp" app:backgroundTint="@color/button_secondary"/>
-            </LinearLayout>
+                    </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
         <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginBottom="14dp" app:cardBackgroundColor="@color/card" app:cardCornerRadius="18dp" app:strokeColor="@color/card_stroke" app:strokeWidth="1dp">
