@@ -583,6 +583,8 @@ class MainActivity : AppCompatActivity() {
         shell.addView(nav,LinearLayout.LayoutParams(-1,dp(58)))
         content.addView(shell)
         select(prefs.getInt("selected_tab",0).coerceIn(0,2))
+        // Reaplica a personalização salva a todos os controles em cada abertura da tela.
+        applyButtonColor(buttonColor)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
