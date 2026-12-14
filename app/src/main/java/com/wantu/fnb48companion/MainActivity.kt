@@ -292,16 +292,27 @@ class MainActivity : AppCompatActivity() {
         addSwitch("Ignorar cartões de música","Filtra notificações de reprodução e controles de mídia.","ignore_media_notifications",true)
         addSwitch("Aviso por voz ao conectar","Fala ao conectar; a desconexão permanece silenciosa.","connection_voice_alerts",true)
 
-        settingsPage.addView(TextView(this).apply { text="Velocidade da fala"; textSize=15f; setTextColor(primary); setTypeface(null,android.graphics.Typeface.BOLD); setPadding(2,12,0,4) })
-        settingsPage.addView(SeekBar(this).apply {
+        val speedCard=com.google.android.material.card.MaterialCardView(this).apply { radius=18f; cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=1; strokeColor=stroke }
+        val speedBox=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,14,16,12) }
+        val speedValue=TextView(this).apply { text="Velocidade da fala · "+(prefs.getInt("reader_speed",10)/10f).toString()+"x"; textSize=15f; setTextColor(primary); setTypeface(null,android.graphics.Typeface.BOLD) }
+        speedBox.addView(speedValue)
+        speedBox.addView(TextView(this).apply { text="Ajuste a velocidade em que as mensagens são lidas."; textSize=12f; setTextColor(secondary); setPadding(0,4,0,4) })
+        speedBox.addView(SeekBar(this).apply {
             max=15; progress=prefs.getInt("reader_speed",10).coerceIn(5,20)-5
-            progressTintList=android.content.res.ColorStateList.valueOf(accent); thumbTintList=android.content.res.ColorStateList.valueOf(accent)
+            progressTintList=android.content.res.ColorStateList.valueOf(accent); thumbTintList=android.content.res.ColorStateList.valueOf(accent); progressBackgroundTintList=android.content.res.ColorStateList.valueOf(stroke)
             setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) { prefs.edit().putInt("reader_speed",p+5).apply(); if (::speechRate.isInitialized) speechRate.progress=p }
+                override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
+                    val rate=p+5
+                    prefs.edit().putInt("reader_speed",rate).apply()
+                    speedValue.text="Velocidade da fala · "+(rate/10f).toString()+"x"
+                    if (::speechRate.isInitialized) speechRate.progress=p
+                }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
-        }, LinearLayout.LayoutParams(-1,-2))
+        })
+        speedCard.addView(speedBox)
+        settingsPage.addView(speedCard,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
         section(settingsPage, "Personalização")
         settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
             text="Cor de destaque"; isAllCaps=false
