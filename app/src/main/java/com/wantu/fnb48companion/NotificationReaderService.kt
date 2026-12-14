@@ -34,10 +34,14 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
         if (sbn.packageName == packageName || sbn.isOngoing) return
         if (sbn.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0) return
 
-        // Só anuncia quando o Android realmente está encaminhando áudio para um fone Bluetooth.
+        val extras = sbn.notification.extras
+        // Ignora cartões de reprodução/mídia para não anunciar nome de música, artista ou álbum.
+        if (sbn.notification.category == android.app.Notification.CATEGORY_TRANSPORT ||
+            extras.containsKey(android.app.Notification.EXTRA_MEDIA_SESSION) ||
+            isKnownMediaPackage(sbn.packageName)) return
+
         if (!isBluetoothAudioOutputActive()) return
 
-        val extras = sbn.notification.extras
         val title = extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString()
             ?.takeIf { it.isNotBlank() } ?: return
         val text = extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT)?.toString()
@@ -59,14 +63,18 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
         tts?.speak("Notificação de $appName. $title. $text", TextToSpeech.QUEUE_ADD, null, sbn.key)
     }
 
+    private fun isKnownMediaPackage(packageName: String): Boolean {
+        val name = packageName.lowercase(Locale.ROOT)
+        return listOf("spotify", "youtube.music", "music.youtube", "deezer", "amazon.mp3",
+            "apple.android.music", "samsung.android.app.music", "vlc").any { name.contains(it) }
+    }
+
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         sbn?.let { spokenNotifications.remove(it.key) }
     }
 
     private fun isBluetoothAudioOutputActive(): Boolean {
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        // getDevices() only lists available outputs; these flags better indicate
-        // whether Bluetooth audio is currently routed by Android.
         @Suppress("DEPRECATION")
         val a2dpActive = audioManager.isBluetoothA2dpOn
         @Suppress("DEPRECATION")
