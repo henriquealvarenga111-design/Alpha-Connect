@@ -347,20 +347,59 @@ class MainActivity : AppCompatActivity() {
         settingsPage.addView(speedCard,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
         section(settingsPage, "Personalização")
         val tabs = mutableListOf<LinearLayout>()
+        val palette = listOf(
+            "Azul" to "blue", "Verde" to "green", "Roxo" to "purple", "Laranja" to "orange",
+            "Rosa" to "pink", "Turquesa" to "teal", "Vermelho" to "red", "Amarelo" to "yellow",
+            "Índigo" to "indigo", "Ciano" to "cyan", "Coral" to "coral", "Grafite" to "graphite"
+        )
+        fun applyAccent(color: Int) {
+            accent=color
+            prefs.edit().putInt("accent_custom",color).apply()
+            speedSeek.progressTintList=android.content.res.ColorStateList.valueOf(color)
+            speedSeek.thumbTintList=android.content.res.ColorStateList.valueOf(color)
+            if(::btnPlayPause.isInitialized) btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(color)
+            tabs.forEachIndexed { i, tab ->
+                val c=if(i==prefs.getInt("selected_tab",0)) color else secondary
+                (tab.getChildAt(0) as TextView).setTextColor(c)
+                (tab.getChildAt(1) as TextView).setTextColor(c)
+            }
+        }
         settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
-            text="Cor de destaque"; isAllCaps=false
+            text="Cores prontas"; isAllCaps=false
             setOnClickListener {
-                val labels=arrayOf("Azul","Verde","Roxo","Laranja","Rosa")
-                val keys=arrayOf("blue","green","purple","orange","pink")
-                showPickerSheet("Cor de destaque",labels.toList(),keys.indexOf(prefs.getString("accent_color","blue")).coerceAtLeast(0)) { which ->
-                    prefs.edit().putString("accent_color",keys[which]).apply()
-                    val liveAccent=accentColor(keys[which])
-                    speedSeek.progressTintList=android.content.res.ColorStateList.valueOf(liveAccent)
-                    speedSeek.thumbTintList=android.content.res.ColorStateList.valueOf(liveAccent)
-                    if(::btnPlayPause.isInitialized) btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(liveAccent)
-                    tabs.forEachIndexed { i, tab -> val color=if(i==prefs.getInt("selected_tab",0)) liveAccent else secondary; (tab.getChildAt(0) as TextView).setTextColor(color); (tab.getChildAt(1) as TextView).setTextColor(color) }
-                    Toast.makeText(this@MainActivity,"Cor de destaque aplicada.",Toast.LENGTH_SHORT).show()
+                val current=prefs.getString("accent_color","blue") ?: "blue"
+                showPickerSheet("Paleta de cores",palette.map { it.first },palette.indexOfFirst { it.second==current }.coerceAtLeast(0)) { which ->
+                    val key=palette[which].second
+                    prefs.edit().putString("accent_color",key).remove("accent_custom").apply()
+                    applyAccent(accentColor(key))
                 }
+            }
+        },LinearLayout.LayoutParams(-1,-2))
+        settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
+            text="Escolher qualquer cor"; isAllCaps=false
+            setOnClickListener {
+                val picker=HueWheelView(this@MainActivity)
+                val sheet=com.google.android.material.bottomsheet.BottomSheetDialog(this@MainActivity)
+                val body=LinearLayout(this@MainActivity).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(18),dp(20),dp(24)); setBackgroundColor(surface) }
+                body.addView(TextView(this@MainActivity).apply { text="Seletor de cores"; textSize=20f; setTextColor(primary); setTypeface(null,android.graphics.Typeface.BOLD) })
+                body.addView(picker,LinearLayout.LayoutParams(-1,dp(250)).apply { topMargin=dp(12) })
+                val preview=View(this@MainActivity).apply { background=GradientDrawable().apply { cornerRadius=dp(14).toFloat(); setColor(accent) } }
+                body.addView(preview,LinearLayout.LayoutParams(-1,dp(42)).apply { topMargin=dp(8) })
+                val brightness=SeekBar(this@MainActivity).apply { max=100; progress=100; progressTintList=android.content.res.ColorStateList.valueOf(accent); thumbTintList=android.content.res.ColorStateList.valueOf(accent) }
+                body.addView(TextView(this@MainActivity).apply { text="Luminosidade"; textSize=13f; setTextColor(secondary); setPadding(0,dp(8),0,0) })
+                body.addView(brightness)
+                fun updatePreview() { preview.background=GradientDrawable().apply { cornerRadius=dp(14).toFloat(); setColor(picker.selectedColor(brightness.progress.coerceAtLeast(1)/100f)) } }
+                picker.onColorChanged={ updatePreview() }
+                brightness.setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { updatePreview() }
+                    override fun onStartTrackingTouch(bar: SeekBar?) {}
+                    override fun onStopTrackingTouch(bar: SeekBar?) {}
+                })
+                body.addView(com.google.android.material.button.MaterialButton(this@MainActivity).apply {
+                    text="Aplicar cor"; isAllCaps=false
+                    setOnClickListener { applyAccent(picker.selectedColor(brightness.progress.coerceAtLeast(1)/100f)); sheet.dismiss() }
+                },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(10) })
+                sheet.setContentView(body); sheet.show()
             }
         },LinearLayout.LayoutParams(-1,-2))
         section(settingsPage, "Conexão e manutenção")
@@ -419,7 +458,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun accentColor(key: String): Int = when(key) { "green" -> android.graphics.Color.rgb(46,125,92); "purple" -> android.graphics.Color.rgb(126,87,194); "orange" -> android.graphics.Color.rgb(197,112,48); "pink" -> android.graphics.Color.rgb(190,86,132); else -> android.graphics.Color.rgb(75,112,150) }
+    private fun accentColor(key: String): Int = when(key) {
+        "green" -> android.graphics.Color.rgb(46,125,92)
+        "purple" -> android.graphics.Color.rgb(126,87,194)
+        "orange" -> android.graphics.Color.rgb(197,112,48)
+        "pink" -> android.graphics.Color.rgb(190,86,132)
+        "teal" -> android.graphics.Color.rgb(0,137,123)
+        "red" -> android.graphics.Color.rgb(211,67,67)
+        "yellow" -> android.graphics.Color.rgb(196,153,32)
+        "indigo" -> android.graphics.Color.rgb(63,81,181)
+        "cyan" -> android.graphics.Color.rgb(0,151,167)
+        "coral" -> android.graphics.Color.rgb(239,108,91)
+        "graphite" -> android.graphics.Color.rgb(85,95,105)
+        else -> android.graphics.Color.rgb(75,112,150)
+    }
 
     private fun updateSpeechRateLabel() {
         speechRateLabel.text = "Velocidade da voz: ${((5 + (speechRate.progress / 10)) / 10f).let { String.format(Locale.getDefault(), "%.1fx", it) }}"
