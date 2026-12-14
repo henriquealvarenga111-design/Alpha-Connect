@@ -18,15 +18,34 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
     @Volatile private var ttsReady = false
     private val spokenNotifications = ConcurrentHashMap<String, Int>()
     private lateinit var mediaSessionManager: MediaSessionManager
+    private val registeredControllers = mutableMapOf<String, MediaController>()
     private val mediaCallback = object : MediaController.Callback() {
-        override fun onMetadataChanged(metadata: MediaMetadata?) { publishNowPlaying(metadata) }
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+            publishNowPlaying(metadata)
+        }
         override fun onPlaybackStateChanged(state: android.media.session.PlaybackState?) {
-            publishNowPlaying(activeController()?.metadata)
+            val controller = activeController()
+            publishNowPlaying(controller?.metadata, state?.state == android.media.session.PlaybackState.STATE_PLAYING)
         }
     }
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
-        controllers?.forEach { it.registerCallback(mediaCallback) }
-        publishNowPlaying(controllers?.firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }?.metadata)
+        val current = controllers.orEmpty()
+        synchronized(registeredControllers) {
+            registeredControllers.values.forEach { controller ->
+                runCatching { controller.unregisterCallback(mediaCallback) }
+            }
+            registeredControllers.clear()
+            current.forEach { controller ->
+                val key = "${controller.packageName}:${controller.sessionToken.hashCode()}"
+                if (!registeredControllers.containsKey(key)) {
+                    runCatching { controller.registerCallback(mediaCallback) }
+                    registeredControllers[key] = controller
+                }
+            }
+        }
+        val active = current.firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }
+            ?: current.firstOrNull()
+        publishNowPlaying(active?.metadata, active?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING)
     }
 
     override fun onCreate() {
@@ -41,9 +60,9 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
             mediaSessionManager.addOnActiveSessionsChangedListener(
                 sessionsListener, ComponentName(this, NotificationReaderService::class.java), null
             )
-            mediaSessionManager.getActiveSessions(ComponentName(this, NotificationReaderService::class.java))
-                .forEach { it.registerCallback(mediaCallback) }
-            publishNowPlaying(activeController()?.metadata)
+            val controllers = mediaSessionManager.getActiveSessions(ComponentName(this, NotificationReaderService::class.java))
+            sessionsListener.onActiveSessionsChanged(controllers)
+
         } catch (_: SecurityException) {
             publishNowPlaying(null)
         }
@@ -63,24 +82,20 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
         } catch (_: SecurityException) { null }
     }
 
-    private fun publishNowPlaying(metadata: MediaMetadata?) {
-        val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
-        val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
-        val sourceArt = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-        val art = sourceArt?.let {
-            if (it.width > 320 || it.height > 320) {
-                val ratio = minOf(320f / it.width, 320f / it.height)
-                android.graphics.Bitmap.createScaledBitmap(it, (it.width * ratio).toInt().coerceAtLeast(1),
-                    (it.height * ratio).toInt().coerceAtLeast(1), true)
-            } else it
-        }
-        val isPlaying = activeController()?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
+    private fun publishNowPlaying(metadata: MediaMetadata?, playing: Boolean? = null) {
+        // Never parcel album artwork through a broadcast: media providers can expose very
+        // large or short-lived bitmaps when a track changes, which can crash the receiver.
+        val title = runCatching { metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty() }.getOrDefault("")
+        val artist = runCatching {
+            metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
+        }.getOrDefault("")
+        val isPlaying = playing ?: runCatching {
+            activeController()?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
+        }.getOrDefault(false)
         val intent = Intent(ACTION_NOW_PLAYING).setPackage(packageName)
             .putExtra("title", title).putExtra("artist", artist).putExtra("playing", isPlaying)
-        if (art != null) intent.putExtra("art", art)
-        sendBroadcast(intent)
+        runCatching { sendBroadcast(intent) }
     }
 
     override fun onInit(status: Int) {
@@ -106,8 +121,7 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
             }
             if (token != null) {
                 val controller = MediaController(this, token)
-                controller.registerCallback(mediaCallback)
-                publishNowPlaying(controller.metadata)
+                publishNowPlaying(controller.metadata, controller.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING)
             }
         } catch (_: Exception) {}
         val prefs = getSharedPreferences("fnb48", Context.MODE_PRIVATE)
@@ -164,7 +178,10 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
     override fun onDestroy() {
         try {
             mediaSessionManager.removeOnActiveSessionsChangedListener(sessionsListener)
-            mediaSessionManager.getActiveSessions(ComponentName(this, NotificationReaderService::class.java)).forEach { it.unregisterCallback(mediaCallback) }
+            synchronized(registeredControllers) {
+                registeredControllers.values.forEach { runCatching { it.unregisterCallback(mediaCallback) } }
+                registeredControllers.clear()
+            }
         } catch (_: Exception) {}
         ttsReady = false
         tts?.stop()
