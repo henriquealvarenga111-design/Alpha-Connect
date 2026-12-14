@@ -74,17 +74,6 @@ class MainActivity : AppCompatActivity() {
                     }
                     btStatus.text = device?.name?.let { "$it conectado" } ?: "Fone conectado"
                     batteryText.text = "Indisponível"
-                    if (Build.VERSION.SDK_INT >= 33 && device != null) {
-                        try {
-                            val level = device.batteryLevel
-                            if (level in 0..100) {
-                                prefs.edit().putInt("battery_level", level).apply()
-                                batteryText.text = "$level%"
-                            }
-                        } catch (_: SecurityException) {
-                            batteryText.text = "Permissão Bluetooth necessária"
-                        }
-                    }
                     speak("Fone conectado")
                     updateLastSeen()
                 }
