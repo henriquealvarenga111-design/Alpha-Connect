@@ -98,6 +98,11 @@ class MainActivity : AppCompatActivity() {
         AppCompatDelegate.setDefaultNightMode(if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("theme_transition_pending", false)) {
+            getSharedPreferences("fnb48", Context.MODE_PRIVATE).edit().remove("theme_transition_pending").apply()
+            window.decorView.alpha=0f
+            window.decorView.animate().alpha(1f).setDuration(220).start()
+        }
 
         btStatus = findViewById(R.id.btStatus)
         lastSeenText = findViewById(R.id.lastSeenText)
@@ -267,6 +272,7 @@ class MainActivity : AppCompatActivity() {
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
                     if (themeSwitch) {
+                        prefs.edit().putBoolean("theme_transition_pending",true).apply()
                         val rootView=findViewById<View>(android.R.id.content)
                         rootView.animate().cancel()
                         rootView.animate().alpha(0f).setDuration(160).withEndAction {
