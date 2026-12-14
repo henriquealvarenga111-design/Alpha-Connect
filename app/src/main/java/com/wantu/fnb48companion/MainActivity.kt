@@ -72,22 +72,26 @@ class MainActivity : AppCompatActivity() {
                         @Suppress("DEPRECATION")
                         intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
                     }
-                    btStatus.text = "Fone conectado"
+                    btStatus.text = device?.name?.let { "$it conectado" } ?: "Fone conectado"
                     batteryText.text = "Indisponível"
+                    if (Build.VERSION.SDK_INT >= 33 && device != null) {
+                        try {
+                            val level = device.batteryLevel
+                            if (level in 0..100) {
+                                prefs.edit().putInt("battery_level", level).apply()
+                                batteryText.text = "$level%"
+                            }
+                        } catch (_: SecurityException) {
+                            batteryText.text = "Permissão Bluetooth necessária"
+                        }
+                    }
                     speak("Fone conectado")
                     updateLastSeen()
                 }
-                BluetoothDevice.ACTION_BATTERY_LEVEL_CHANGED -> {
-                    val level = intent.getIntExtra(BluetoothDevice.EXTRA_BATTERY_LEVEL, -1)
-                    if (level in 0..100) {
-                        prefs.edit().putInt("battery_level", level).apply()
-                        batteryText.text = "$level%"
-                    }
-                }
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                     btStatus.text = "Fone desconectado"
-                    batteryText.text = "--%"
-                    prefs.edit().putLong("last_disconnect", System.currentTimeMillis()).apply()
+                    batteryText.text = "Desconectado"
+                    prefs.edit().remove("battery_level").putLong("last_disconnect", System.currentTimeMillis()).apply()
                     updateLastSeen()
                     speak("Fone desconectado")
                 }
@@ -168,7 +172,6 @@ class MainActivity : AppCompatActivity() {
         val filter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
-            if (Build.VERSION.SDK_INT >= 33) addAction(BluetoothDevice.ACTION_BATTERY_LEVEL_CHANGED)
         }
         ContextCompat.registerReceiver(this, btReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
         receiverRegistered = true
@@ -197,7 +200,7 @@ class MainActivity : AppCompatActivity() {
         val adapter = bluetoothAdapter
         if (adapter == null || !adapter.isEnabled) {
             btStatus.text = "Bluetooth desligado ou indisponível"
-            batteryText.text = "--%"
+            batteryText.text = "Indisponível"
             return
         }
         try {
@@ -205,7 +208,7 @@ class MainActivity : AppCompatActivity() {
             val headset = adapter.getProfileConnectionState(BluetoothProfile.HEADSET)
             val connected = a2dp == BluetoothProfile.STATE_CONNECTED || headset == BluetoothProfile.STATE_CONNECTED
             btStatus.text = if (connected) "Fone conectado via Bluetooth" else "Nenhum fone conectado"
-            if (!connected) batteryText.text = "--%"
+            if (!connected) batteryText.text = "Indisponível"
         } catch (_: SecurityException) {
             btStatus.text = "Permissão Bluetooth necessária"
         }
