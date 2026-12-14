@@ -233,9 +233,11 @@ class MainActivity : AppCompatActivity() {
             val box = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,12,16,12) }
             val sw = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
                 text=title; textSize=15f; setTextColor(primary); isChecked=prefs.getBoolean(key,default)
+                if(themeSwitch) setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_menu_day,0,0,0)
+                compoundDrawablePadding=12
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
-                    if (themeSwitch) { prefs.edit().putInt("selected_tab",2).apply(); AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO) }
+                    if (themeSwitch) { window.decorView.animate().alpha(0.25f).setDuration(120).withEndAction { AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO); window.decorView.alpha=1f }.start() }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
                         button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -264,7 +266,7 @@ class MainActivity : AppCompatActivity() {
             isChecked=prefs.getLong("reader_muted_until",0L)>System.currentTimeMillis()
         }
         val durationButton = com.google.android.material.button.MaterialButton(this).apply {
-            isAllCaps=false; text="Duração: "+muteLabels[muteIndex]
+            isAllCaps=false; text="Duração: "+muteLabels[muteIndex]; setCompoundDrawablesWithIntrinsicBounds(0,0,android.R.drawable.arrow_down_float,0); compoundDrawablePadding=10
             setOnClickListener {
                 android.app.AlertDialog.Builder(this@MainActivity).setTitle("Silenciar por")
                     .setSingleChoiceItems(muteLabels.toTypedArray(),prefs.getInt("mute_duration_index",1).coerceIn(0,5)) { dialog,which ->
@@ -294,11 +296,11 @@ class MainActivity : AppCompatActivity() {
 
         val speedCard=com.google.android.material.card.MaterialCardView(this).apply { radius=18f; cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=1; strokeColor=stroke }
         val speedBox=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,14,16,12) }
-        val speedValue=TextView(this).apply { text="Velocidade da fala · "+(prefs.getInt("reader_speed",10)/10f).toString()+"x"; textSize=15f; setTextColor(primary); setTypeface(null,android.graphics.Typeface.BOLD) }
+        val speedValue=TextView(this).apply { text="Velocidade da fala · "+String.format(Locale.getDefault(),"%.1fx",prefs.getInt("reader_speed",10)/10f); textSize=15f; setTextColor(primary); setTypeface(null,android.graphics.Typeface.BOLD) }
         speedBox.addView(speedValue)
         speedBox.addView(TextView(this).apply { text="Ajuste a velocidade em que as mensagens são lidas."; textSize=12f; setTextColor(secondary); setPadding(0,4,0,4) })
         speedBox.addView(SeekBar(this).apply {
-            max=15; progress=prefs.getInt("reader_speed",10).coerceIn(5,20)-5
+            max=15; progress=prefs.getInt("reader_speed",10).coerceIn(5,20)-5; splitTrack=false; setPadding(4,8,4,8)
             progressTintList=android.content.res.ColorStateList.valueOf(accent); thumbTintList=android.content.res.ColorStateList.valueOf(accent); progressBackgroundTintList=android.content.res.ColorStateList.valueOf(stroke)
             setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
@@ -323,7 +325,8 @@ class MainActivity : AppCompatActivity() {
                     .setSingleChoiceItems(labels,keys.indexOf(prefs.getString("accent_color","blue")).coerceAtLeast(0)) { dialog,which ->
                         prefs.edit().putString("accent_color",keys[which]).apply()
                         dialog.dismiss()
-                        Toast.makeText(this@MainActivity,"Cor salva. Reinicie o aplicativo para aplicar.",Toast.LENGTH_SHORT).show()
+                        tabs.forEachIndexed { i, tab -> val color=if(i==prefs.getInt("selected_tab",0)) accentColor(keys[which]) else secondary; (tab.getChildAt(0) as TextView).setTextColor(color); (tab.getChildAt(1) as TextView).setTextColor(color) }
+                        Toast.makeText(this@MainActivity,"Cor de destaque aplicada.",Toast.LENGTH_SHORT).show()
                     }.setNegativeButton("Cancelar",null).show()
             }
         },LinearLayout.LayoutParams(-1,-2))
@@ -340,7 +343,7 @@ class MainActivity : AppCompatActivity() {
         section(settingsPage, "Compatibilidade do FN-B48")
         infoCard(settingsPage, "Recursos não expostos pelo fone", "O FN-B48 não disponibiliza comandos confirmados para equalizador interno, ANC/transparência, personalização de gestos, bateria ou atualização de firmware. Esses controles não serão simulados.")
 
-        val nav = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(surface); elevation=12f; setPadding(0,3,0,10) }
+        val nav = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(surface); elevation=12f; setPadding(0,2,0,2); minimumHeight=(76*resources.displayMetrics.density).toInt() }
         val tabs = mutableListOf<LinearLayout>()
         val names = listOf("Início","Atividade","Ajustes")
         val icons = listOf("⌂","◷","⚙")
@@ -358,21 +361,19 @@ class MainActivity : AppCompatActivity() {
         }
         names.forEachIndexed { i, name ->
             val tab=LinearLayout(this).apply {
-                orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(2,4,2,3); isClickable=true; isFocusable=true
+                orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(2,4,2,4); isClickable=true; isFocusable=true; minimumHeight=(72*resources.displayMetrics.density).toInt()
                 addView(TextView(this@MainActivity).apply { text=icons[i]; textSize=22f; gravity=Gravity.CENTER; setTextColor(secondary); includeFontPadding=false },LinearLayout.LayoutParams(-1,27))
                 addView(TextView(this@MainActivity).apply { text=name; textSize=12f; gravity=Gravity.CENTER; setTypeface(null,android.graphics.Typeface.BOLD); setTextColor(secondary); includeFontPadding=false; maxLines=1 },LinearLayout.LayoutParams(-1,20))
                 setOnClickListener { select(i) }
             }
-            tabs.add(tab); nav.addView(tab,LinearLayout.LayoutParams(0,64,1f))
+            tabs.add(tab); nav.addView(tab,LinearLayout.LayoutParams(0,-1,1f))
         }
-        shell.addView(nav,LinearLayout.LayoutParams(-1,(68*resources.displayMetrics.density).toInt()))
+        shell.addView(nav,LinearLayout.LayoutParams(-1,(76*resources.displayMetrics.density).toInt()))
         content.addView(shell)
-        val navBarId=resources.getIdentifier("navigation_bar_height","dimen","android")
-        val navBarHeight=if(navBarId>0) resources.getDimensionPixelSize(navBarId) else 0
-        nav.setPadding(0,4,0,navBarHeight+4)
-        nav.layoutParams=nav.layoutParams.apply { height=(68*resources.displayMetrics.density).toInt()+navBarHeight }
         select(prefs.getInt("selected_tab",0).coerceIn(0,2))
     }
+
+    private fun accentColor(key: String): Int = when(key) { "green" -> android.graphics.Color.rgb(46,125,92); "purple" -> android.graphics.Color.rgb(126,87,194); "orange" -> android.graphics.Color.rgb(197,112,48); "pink" -> android.graphics.Color.rgb(190,86,132); else -> android.graphics.Color.rgb(75,112,150) }
 
     private fun updateSpeechRateLabel() {
         speechRateLabel.text = "Velocidade da voz: ${((speechRate.progress + 5) / 10f).let { String.format(Locale.getDefault(), "%.1fx", it) }}"
