@@ -4,86 +4,37 @@ on:
   workflow_dispatch:
     inputs:
       variant:
-        description: "Build variant"
+        description: 'Build variant'
         required: true
-        default: "debug"
+        default: 'debug'
         type: choice
         options:
           - debug
           - release
 
-permissions:
-  contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      BUILD_VARIANT: ${{ inputs.variant }}
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      # Detect the missing source module before installing the Android toolchain.
-      - name: Verify Android app module
-        shell: bash
-        run: |
-          if [[ ! -f app/build.gradle.kts && ! -f app/build.gradle ]]; then
-            echo "::error title=Android app module missing::The repository does not contain app/build.gradle.kts or app/build.gradle. Commit the existing app/ source folder from the local AndroidFN-B48 project before building the APK."
-            echo "Expected source files include app/src/main/AndroidManifest.xml and the Kotlin source files."
-            exit 1
-          fi
+      - uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: "17"
+          distribution: 'temurin'
+          java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      # AGP 8.5.2 requires Gradle 8.7. This also means the workflow does not
-      # depend on a Gradle Wrapper being present in the repository.
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: "8.7"
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Build APK
-        shell: bash
         run: |
-          case "$BUILD_VARIANT" in
-            debug)
-              GRADLE_TASK="assembleDebug"
-              ;;
-            release)
-              GRADLE_TASK="assembleRelease"
-              ;;
-            *)
-              echo "::error::Unsupported build variant: $BUILD_VARIANT"
-              exit 1
-              ;;
-          esac
-
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle "$GRADLE_TASK" --no-daemon
-
-      - name: Verify APK output
-        shell: bash
-        run: |
-          APK_DIR="app/build/outputs/apk/$BUILD_VARIANT"
-          if ! find "$APK_DIR" -maxdepth 1 -type f -name "*.apk" -print -quit | grep -q .; then
-            echo "::error::No APK was generated in $APK_DIR"
-            exit 1
-          fi
-          find "$APK_DIR" -maxdepth 1 -type f -name "*.apk" -print
+          ./gradlew assemble${{ github.event.inputs.variant }} --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: FN-B48-Companion-${{ inputs.variant }}
-          path: app/build/outputs/apk/${{ inputs.variant }}/*.apk
-          if-no-files-found: error
+          name: FN-B48-Companion-${{ github.event.inputs.variant }}
+          path: app/build/outputs/apk/${{ github.event.inputs.variant }}/app-${{ github.event.inputs.variant }}.apk
           retention-days: 30
