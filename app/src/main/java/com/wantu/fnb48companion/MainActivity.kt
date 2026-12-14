@@ -115,6 +115,13 @@ class MainActivity : AppCompatActivity() {
         AppCompatDelegate.setDefaultNightMode(if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("theme_transition_pending", false)) {
+            getSharedPreferences("fnb48", Context.MODE_PRIVATE).edit().remove("theme_transition_pending").apply()
+            window.decorView.alpha = 0f
+            window.decorView.post {
+                window.decorView.animate().alpha(1f).setDuration(240L).start()
+            }
+        }
 
         btStatus = findViewById(R.id.btStatus)
         lastSeenText = findViewById(R.id.lastSeenText)
@@ -134,6 +141,14 @@ class MainActivity : AppCompatActivity() {
         nowPlayingArt = findViewById(R.id.nowPlayingArt)
         nowPlayingTitle = findViewById(R.id.nowPlayingTitle)
         nowPlayingArtist = findViewById(R.id.nowPlayingArtist)
+        findViewById<View>(R.id.nowPlayingCard).setOnClickListener {
+            if (!NotificationReaderService.isListenerEnabled(this)) {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                Toast.makeText(this, "Ative o acesso do FN-B48 Companion às notificações para identificar a mídia.", Toast.LENGTH_LONG).show()
+            } else {
+                refreshNowPlaying()
+            }
+        }
         androidx.core.content.ContextCompat.registerReceiver(this, nowPlayingReceiver, android.content.IntentFilter(NotificationReaderService.ACTION_NOW_PLAYING), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         nowPlayingReceiverRegistered = true
 
@@ -209,10 +224,10 @@ class MainActivity : AppCompatActivity() {
         val buttonColor = prefs.getInt("button_custom", accent)
         btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(buttonColor)
         btnPlayPause.imageTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
-        btnPrevious.imageTintList=android.content.res.ColorStateList.valueOf(primary)
-        btnNext.imageTintList=android.content.res.ColorStateList.valueOf(primary)
-        btnPrevious.backgroundTintList=android.content.res.ColorStateList.valueOf(surface)
-        btnNext.backgroundTintList=android.content.res.ColorStateList.valueOf(surface)
+        btnPrevious.backgroundTintList=android.content.res.ColorStateList.valueOf(buttonColor)
+        btnNext.backgroundTintList=android.content.res.ColorStateList.valueOf(buttonColor)
+        btnPrevious.imageTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+        btnNext.imageTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
 
         fun hideCard(view: View) {
             var p = view.parent as? View
@@ -289,7 +304,13 @@ class MainActivity : AppCompatActivity() {
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
                     if (themeSwitch) {
-                        AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
+                        prefs.edit().putBoolean("theme_transition_pending", true).apply()
+                        window.decorView.animate().alpha(0f).setDuration(180L).withEndAction {
+                            AppCompatDelegate.setDefaultNightMode(
+                                if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+                            )
+                            overridePendingTransition(0, 0)
+                        }.start()
                     }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
                         button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
@@ -405,12 +426,38 @@ class MainActivity : AppCompatActivity() {
             }
         }
         fun applyButtonColor(color: Int) {
-            prefs.edit().putInt("button_custom",color).apply()
-            btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(color)
-            btnPrevious.backgroundTintList=android.content.res.ColorStateList.valueOf(surface)
-            btnNext.backgroundTintList=android.content.res.ColorStateList.valueOf(surface)
-            btnPrevious.imageTintList=android.content.res.ColorStateList.valueOf(primary)
-            btnNext.imageTintList=android.content.res.ColorStateList.valueOf(primary)
+            prefs.edit().putInt("button_custom", color).apply()
+            val foreground = if (android.graphics.Color.luminance(color) < 0.48f) android.graphics.Color.WHITE
+                else android.graphics.Color.rgb(22, 28, 36)
+            fun tintTree(view: View) {
+                when (view) {
+                    is com.google.android.material.button.MaterialButton -> {
+                        view.backgroundTintList = android.content.res.ColorStateList.valueOf(color)
+                        view.setTextColor(foreground)
+                        view.iconTint = android.content.res.ColorStateList.valueOf(foreground)
+                    }
+                    is ImageButton -> {
+                        view.backgroundTintList = android.content.res.ColorStateList.valueOf(color)
+                        view.imageTintList = android.content.res.ColorStateList.valueOf(foreground)
+                    }
+                    is android.widget.Button -> {
+                        view.backgroundTintList = android.content.res.ColorStateList.valueOf(color)
+                        view.setTextColor(foreground)
+                    }
+                    is com.google.android.material.materialswitch.MaterialSwitch -> {
+                        view.thumbTintList = android.content.res.ColorStateList.valueOf(color)
+                        view.trackTintList = android.content.res.ColorStateList.valueOf((color and 0x00ffffff) or 0x55000000)
+                    }
+                    is SeekBar -> {
+                        view.progressTintList = android.content.res.ColorStateList.valueOf(color)
+                        view.thumbTintList = android.content.res.ColorStateList.valueOf(color)
+                    }
+                }
+                if (view is android.view.ViewGroup) {
+                    for (i in 0 until view.childCount) tintTree(view.getChildAt(i))
+                }
+            }
+            tintTree(shell)
         }
         settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
             text="Cores prontas"; isAllCaps=false
