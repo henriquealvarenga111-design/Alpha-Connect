@@ -39,7 +39,7 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
         super.onListenerConnected()
         try {
             mediaSessionManager.addOnActiveSessionsChangedListener(
-                sessionsListener, ComponentName(this, NotificationReaderService::class.java)
+                sessionsListener, ComponentName(this, NotificationReaderService::class.java), null
             )
             mediaSessionManager.getActiveSessions(ComponentName(this, NotificationReaderService::class.java))
                 .forEach { it.registerCallback(mediaCallback) }
