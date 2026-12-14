@@ -67,13 +67,11 @@ class MainActivity : AppCompatActivity() {
             if (intent.action != NotificationReaderService.ACTION_NOW_PLAYING) return
             val title = intent.getStringExtra("title").orEmpty()
             val artist = intent.getStringExtra("artist").orEmpty()
-            val art = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra("art", android.graphics.Bitmap::class.java) else {
-                @Suppress("DEPRECATION") intent.getParcelableExtra("art")
-            }
             nowPlayingTitle.text = title.ifBlank { "Nenhuma mídia em reprodução" }
             nowPlayingArtist.text = artist.ifBlank { "O título e a capa aparecerão aqui" }
-            if (art != null) nowPlayingArt.setImageBitmap(art) else nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
             updatePlayPauseIcon(intent.getBooleanExtra("playing", false))
+            // Artwork is read from the current session locally, never transferred in a broadcast.
+            refreshNowPlaying()
         }
     }
 
@@ -808,9 +806,10 @@ class MainActivity : AppCompatActivity() {
                 ?: metadata?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
             if(art!=null) nowPlayingArt.setImageBitmap(art) else nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
             updatePlayPauseIcon(controller?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING)
-        } catch (_: SecurityException) {
-            nowPlayingTitle.text="Ative o acesso às notificações para ver a mídia"
-            nowPlayingArtist.text=" "
+        } catch (_: Exception) {
+            // Some media providers invalidate metadata/artwork while changing tracks.
+            // Keep the screen alive and fall back to the app artwork.
+            nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
         }
     }
 
