@@ -67,8 +67,15 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
         val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
         val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
-        val art = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        val sourceArt = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+        val art = sourceArt?.let {
+            if (it.width > 320 || it.height > 320) {
+                val ratio = minOf(320f / it.width, 320f / it.height)
+                android.graphics.Bitmap.createScaledBitmap(it, (it.width * ratio).toInt().coerceAtLeast(1),
+                    (it.height * ratio).toInt().coerceAtLeast(1), true)
+            } else it
+        }
         val intent = Intent(ACTION_NOW_PLAYING).setPackage(packageName)
             .putExtra("title", title).putExtra("artist", artist)
         if (art != null) intent.putExtra("art", art)
@@ -84,6 +91,24 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
+        // MediaStyle notifications carry the session token even when the active-session
+        // callback has not fired yet (or the player was started before this listener bound).
+        try {
+            val token = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                sbn.notification.extras.getParcelable(
+                    android.app.Notification.EXTRA_MEDIA_SESSION,
+                    android.media.session.MediaSession.Token::class.java
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                sbn.notification.extras.getParcelable(android.app.Notification.EXTRA_MEDIA_SESSION)
+            }
+            if (token != null) {
+                val controller = MediaController(this, token)
+                controller.registerCallback(mediaCallback)
+                publishNowPlaying(controller.metadata)
+            }
+        } catch (_: Exception) {}
         val prefs = getSharedPreferences("fnb48", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("notif_reader_on", false) || prefs.getLong("reader_muted_until", 0L) > System.currentTimeMillis() || !ttsReady) return
         if (sbn.packageName == packageName || sbn.isOngoing) return
