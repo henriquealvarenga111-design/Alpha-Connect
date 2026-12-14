@@ -1,7 +1,6 @@
 package com.wantu.fnb48companion
 
 import android.content.Context
-import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -66,14 +65,13 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
 
     private fun isBluetoothAudioOutputActive(): Boolean {
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        return audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { device ->
-            when (device.type) {
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-                AudioDeviceInfo.TYPE_BLE_HEADSET -> true
-                else -> false
-            }
-        }
+        // getDevices() only lists available outputs; these flags better indicate
+        // whether Bluetooth audio is currently routed by Android.
+        @Suppress("DEPRECATION")
+        val a2dpActive = audioManager.isBluetoothA2dpOn
+        @Suppress("DEPRECATION")
+        val scoActive = audioManager.isBluetoothScoOn
+        return a2dpActive || scoActive
     }
 
     override fun onDestroy() {
