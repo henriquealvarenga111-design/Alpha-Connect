@@ -178,7 +178,7 @@ class MainActivity : AppCompatActivity() {
         val stroke = if (dark) android.graphics.Color.rgb(53,62,74) else android.graphics.Color.rgb(217,222,229)
         val primary = if (dark) android.graphics.Color.rgb(239,243,248) else android.graphics.Color.rgb(23,33,43)
         val secondary = if (dark) android.graphics.Color.rgb(166,178,192) else android.graphics.Color.rgb(83,97,113)
-        val accent = android.graphics.Color.rgb(75,112,150)
+        val accent = when (prefs.getString("accent_color","blue")) { "green" -> android.graphics.Color.rgb(46,125,92); "purple" -> android.graphics.Color.rgb(126,87,194); "orange" -> android.graphics.Color.rgb(197,112,48); "pink" -> android.graphics.Color.rgb(190,86,132); else -> android.graphics.Color.rgb(75,112,150) }
 
         fun hideCard(view: View) {
             var p = view.parent as? View
@@ -304,6 +304,20 @@ class MainActivity : AppCompatActivity() {
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
         }, LinearLayout.LayoutParams(-1,-2))
+        section(settingsPage, "Personalização")
+        settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
+            text="Cor de destaque"; isAllCaps=false
+            setOnClickListener {
+                val labels=arrayOf("Azul","Verde","Roxo","Laranja","Rosa")
+                val keys=arrayOf("blue","green","purple","orange","pink")
+                android.app.AlertDialog.Builder(this@MainActivity).setTitle("Cor do aplicativo")
+                    .setSingleChoiceItems(labels,keys.indexOf(prefs.getString("accent_color","blue")).coerceAtLeast(0)) { dialog,which ->
+                        prefs.edit().putString("accent_color",keys[which]).apply()
+                        dialog.dismiss()
+                        Toast.makeText(this@MainActivity,"Cor salva. Reinicie o aplicativo para aplicar.",Toast.LENGTH_SHORT).show()
+                    }.setNegativeButton("Cancelar",null).show()
+            }
+        },LinearLayout.LayoutParams(-1,-2))
         section(settingsPage, "Conexão e manutenção")
         fun action(label: String, callback: () -> Unit) {
             settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply { text=label; isAllCaps=false; setOnClickListener { callback() } }, LinearLayout.LayoutParams(-1,-2).apply { topMargin=6 })
