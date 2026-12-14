@@ -17,11 +17,10 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.KeyEvent
 import android.widget.Button
-import android.widget.CheckBox
+import android.widget.CompoundButton
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
-import android.widget.ToggleButton
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -33,19 +32,17 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
     private lateinit var btStatus: TextView
-    private lateinit var batteryText: TextView
-    private lateinit var lastSeenText: TextView
+        private lateinit var lastSeenText: TextView
     private lateinit var connectionDetails: TextView
     private lateinit var usageStats: TextView
     private lateinit var historyText: TextView
     private lateinit var diagnosticText: TextView
-    private lateinit var toggleNotifReader: ToggleButton
-    private lateinit var checkReadApp: CheckBox
-    private lateinit var checkReadMessage: CheckBox
+    private lateinit var toggleNotifReader: CompoundButton
+    private lateinit var checkReadApp: CompoundButton
+    private lateinit var checkReadMessage: CompoundButton
     private lateinit var speechRate: SeekBar
     private lateinit var speechRateLabel: TextView
-    private lateinit var btnSpeakBattery: Button
-    private lateinit var btnPrevious: Button
+        private lateinit var btnPrevious: Button
     private lateinit var btnPlayPause: Button
     private lateinit var btnNext: Button
     private lateinit var btnTestNotification: Button
@@ -72,14 +69,12 @@ class MainActivity : AppCompatActivity() {
                         intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
                     }
                     btStatus.text = device?.name?.let { "$it conectado" } ?: "FN-B48 conectado"
-                    batteryText.text = "Indisponível"
                     registerConnection(true, device?.name ?: "Dispositivo Bluetooth")
                     speak("Fone conectado")
                     refreshDashboard()
                 }
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                     btStatus.text = "Fone desconectado"
-                    batteryText.text = "Indisponível"
                     registerConnection(false, "FN-B48")
                     prefs.edit().putLong("last_disconnect", System.currentTimeMillis()).apply()
                     speak("Fone desconectado")
@@ -94,7 +89,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         btStatus = findViewById(R.id.btStatus)
-        batteryText = findViewById(R.id.batteryText)
         lastSeenText = findViewById(R.id.lastSeenText)
         connectionDetails = findViewById(R.id.connectionDetails)
         usageStats = findViewById(R.id.usageStats)
@@ -105,7 +99,6 @@ class MainActivity : AppCompatActivity() {
         checkReadMessage = findViewById(R.id.checkReadMessage)
         speechRate = findViewById(R.id.speechRate)
         speechRateLabel = findViewById(R.id.speechRateLabel)
-        btnSpeakBattery = findViewById(R.id.btnSpeakBattery)
         btnPrevious = findViewById(R.id.btnPrevious)
         btnPlayPause = findViewById(R.id.btnPlayPause)
         btnNext = findViewById(R.id.btnNext)
@@ -120,7 +113,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnSpeakBattery.setOnClickListener { speak("O nível de bateria do FN-B48 não está disponível pelo Android.") }
         btnPrevious.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
         btnPlayPause.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
         btnNext.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) }
@@ -199,7 +191,6 @@ class MainActivity : AppCompatActivity() {
         val adapter = bluetoothAdapter
         if (adapter == null || !adapter.isEnabled) {
             btStatus.text = "Bluetooth desligado ou indisponível"
-            batteryText.text = "Indisponível"
             connectionDetails.text = "Ative o Bluetooth para consultar os perfis."
             return
         }
@@ -213,7 +204,6 @@ class MainActivity : AppCompatActivity() {
                 if (headset == BluetoothProfile.STATE_CONNECTED) add("Chamadas/microfone (HFP)")
             }
             connectionDetails.text = if (profiles.isEmpty()) "Perfis ativos: nenhum" else "Perfis ativos: ${profiles.joinToString(" · ")}"
-            batteryText.text = "Indisponível"
             if (connected && prefs.getLong("active_session_start", 0L) == 0L) registerConnection(true, "FN-B48")
             if (!connected && prefs.getLong("active_session_start", 0L) > 0L) registerConnection(false, "FN-B48")
             refreshDashboard()
@@ -247,8 +237,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshDashboard() {
         if (!::usageStats.isInitialized) return
+        val activeStart = prefs.getLong("active_session_start", 0L)
         val total = prefs.getLong("total_connected_ms", 0L) +
-            (System.currentTimeMillis() - prefs.getLong("active_session_start", 0L)).coerceAtLeast(0L)
+            if (activeStart > 0L) (System.currentTimeMillis() - activeStart).coerceAtLeast(0L) else 0L
         val hours = total / 3600000
         val minutes = (total % 3600000) / 60000
         val count = prefs.getInt("connection_count", 0)
@@ -292,7 +283,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun speak(text: String) {
-        if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "fnb48")
+        if (ttsReady) {
+            val rate = prefs.getInt("reader_speed", 10).coerceIn(5, 20) / 10f
+            tts?.setSpeechRate(rate)
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "fnb48")
+        }
     }
 
     private fun dispatchMediaKey(keyCode: Int) {
