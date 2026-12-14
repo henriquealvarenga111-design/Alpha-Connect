@@ -11,6 +11,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.view.KeyEvent
 import android.Manifest.permission.RECORD_AUDIO
 import android.os.Build
 import android.os.Bundle
@@ -33,6 +34,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var toggleNotifReader: ToggleButton
     private lateinit var btnSpeakBattery: Button
     private lateinit var btnAlarm: Button
+    private lateinit var btnPrevious: Button
+    private lateinit var btnPlayPause: Button
+    private lateinit var btnNext: Button
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -94,6 +98,9 @@ class MainActivity : AppCompatActivity() {
         toggleNotifReader = findViewById(R.id.toggleNotifReader)
         btnSpeakBattery = findViewById(R.id.btnSpeakBattery)
         btnAlarm = findViewById(R.id.btnAlarm)
+        btnPrevious = findViewById(R.id.btnPrevious)
+        btnPlayPause = findViewById(R.id.btnPlayPause)
+        btnNext = findViewById(R.id.btnNext)
 
         bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
         tts = TextToSpeech(this) { status ->
@@ -108,6 +115,9 @@ class MainActivity : AppCompatActivity() {
             speak("O nível de bateria do fone não está disponível pelo Android.")
         }
         btnAlarm.setOnClickListener { toggleAlarm() }
+        btnPrevious.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
+        btnPlayPause.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
+        btnNext.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) }
 
         toggleTransparency.isChecked = false
         toggleTransparency.setOnCheckedChangeListener { _, checked ->
@@ -206,6 +216,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun speak(text: String) {
         if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "fnb48")
+    }
+
+    private fun dispatchMediaKey(keyCode: Int) {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
     }
 
     private fun toggleAlarm() {
