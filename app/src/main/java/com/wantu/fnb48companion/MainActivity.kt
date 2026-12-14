@@ -347,9 +347,14 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(10),dp(10),dp(10),dp(10))
             minimumHeight=dp(40)
             progressDrawable=android.graphics.drawable.LayerDrawable(arrayOf(
-                GradientDrawable().apply { shape=GradientDrawable.RECTANGLE; cornerRadius=dp(8).toFloat(); setColor(stroke); setSize(-1,dp(7)) },
-                android.graphics.drawable.ClipDrawable(GradientDrawable().apply { shape=GradientDrawable.RECTANGLE; cornerRadius=dp(8).toFloat(); setColor(accent); setSize(-1,dp(7)) },Gravity.START,android.graphics.drawable.ClipDrawable.HORIZONTAL)
-            )).apply { setId(0,android.R.id.background); setId(1,android.R.id.progress) }
+                GradientDrawable().apply { shape=GradientDrawable.RECTANGLE; cornerRadius=dp(8).toFloat(); setColor(stroke) },
+                android.graphics.drawable.ClipDrawable(GradientDrawable().apply { shape=GradientDrawable.RECTANGLE; cornerRadius=dp(8).toFloat(); setColor(accent) },Gravity.START,android.graphics.drawable.ClipDrawable.HORIZONTAL)
+            )).apply {
+                setId(0,android.R.id.background); setId(1,android.R.id.progress)
+                setLayerHeight(0,dp(8)); setLayerHeight(1,dp(8))
+                setLayerGravity(0,Gravity.CENTER_VERTICAL); setLayerGravity(1,Gravity.CENTER_VERTICAL)
+            }
+            thumb=ContextCompat.getDrawable(this@MainActivity,R.drawable.speech_slider_thumb)
             thumbTintList=android.content.res.ColorStateList.valueOf(accent)
             setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
