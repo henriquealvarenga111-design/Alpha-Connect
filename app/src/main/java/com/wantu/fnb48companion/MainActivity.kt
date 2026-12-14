@@ -252,7 +252,7 @@ class MainActivity : AppCompatActivity() {
             val box = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,12,16,12) }
             val sw = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
                 text=title; textSize=15f; setTextColor(primary); isChecked=prefs.getBoolean(key,default)
-                if(themeSwitch) setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_moon,0,0,0)
+                if(themeSwitch) { setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_moon,0,0,0); compoundDrawableTintList=android.content.res.ColorStateList.valueOf(primary) }
                 compoundDrawablePadding=12
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
