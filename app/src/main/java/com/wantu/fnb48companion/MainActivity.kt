@@ -148,7 +148,7 @@ class MainActivity : AppCompatActivity() {
         checkReadMessage.isChecked = prefs.getBoolean("reader_announce_message", true)
         checkReadApp.setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("reader_announce_app", checked).apply() }
         checkReadMessage.setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("reader_announce_message", checked).apply() }
-        speechRate.progress = prefs.getInt("reader_speed", 10).coerceIn(5, 20) - 5
+        speechRate.progress = prefs.getInt("reader_speed", 10).coerceIn(5, 15) - 5
         updateSpeechRateLabel()
         speechRate.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -299,7 +299,7 @@ class MainActivity : AppCompatActivity() {
         val speedValue=TextView(this).apply { text="Velocidade da fala · "+String.format(Locale.getDefault(),"%.1fx",prefs.getInt("reader_speed",10)/10f); textSize=15f; setTextColor(primary); setTypeface(null,android.graphics.Typeface.BOLD) }
         speedBox.addView(speedValue)
         speedBox.addView(TextView(this).apply { text="Ajuste a velocidade em que as mensagens são lidas."; textSize=12f; setTextColor(secondary); setPadding(0,4,0,4) })
-        speedBox.addView(SeekBar(this).apply {
+        val speedSeek=SeekBar(this).apply {
             max=15; progress=prefs.getInt("reader_speed",10).coerceIn(5,20)-5; splitTrack=false; setPadding(4,8,4,8)
             progressTintList=android.content.res.ColorStateList.valueOf(accent); thumbTintList=android.content.res.ColorStateList.valueOf(accent); progressBackgroundTintList=android.content.res.ColorStateList.valueOf(stroke)
             setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
@@ -312,7 +312,8 @@ class MainActivity : AppCompatActivity() {
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
-        })
+        }
+        speedBox.addView(speedSeek)
         speedCard.addView(speedBox)
         settingsPage.addView(speedCard,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
         section(settingsPage, "Personalização")
@@ -325,7 +326,11 @@ class MainActivity : AppCompatActivity() {
                     .setSingleChoiceItems(labels,keys.indexOf(prefs.getString("accent_color","blue")).coerceAtLeast(0)) { dialog,which ->
                         prefs.edit().putString("accent_color",keys[which]).apply()
                         dialog.dismiss()
-                        tabs.forEachIndexed { i, tab -> val color=if(i==prefs.getInt("selected_tab",0)) accentColor(keys[which]) else secondary; (tab.getChildAt(0) as TextView).setTextColor(color); (tab.getChildAt(1) as TextView).setTextColor(color) }
+                        val liveAccent=accentColor(keys[which])
+                        speedSeek.progressTintList=android.content.res.ColorStateList.valueOf(liveAccent)
+                        speedSeek.thumbTintList=android.content.res.ColorStateList.valueOf(liveAccent)
+                        if(::btnPlayPause.isInitialized) btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(liveAccent)
+                        tabs.forEachIndexed { i, tab -> val color=if(i==prefs.getInt("selected_tab",0)) liveAccent else secondary; (tab.getChildAt(0) as TextView).setTextColor(color); (tab.getChildAt(1) as TextView).setTextColor(color) }
                         Toast.makeText(this@MainActivity,"Cor de destaque aplicada.",Toast.LENGTH_SHORT).show()
                     }.setNegativeButton("Cancelar",null).show()
             }
@@ -504,7 +509,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun speak(text: String) {
         if (ttsReady) {
-            val rate = prefs.getInt("reader_speed", 10).coerceIn(5, 20) / 10f
+            val rate = prefs.getInt("reader_speed", 10).coerceIn(5, 15) / 10f
             tts?.setSpeechRate(rate)
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "fnb48")
         }
