@@ -131,7 +131,6 @@ class MainActivity : AppCompatActivity() {
             btnPlayPause.setIconResource(if (mediaPaused) R.drawable.ic_play else R.drawable.ic_pause)
         }
         btnNext.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) }
-        btnTestNotification.setOnClickListener { speak("Este é um teste do leitor de notificações do FN-B48 Companion.") }
         btnDiagnostics.setOnClickListener { runDiagnostics() }
 
         toggleNotifReader.isChecked = prefs.getBoolean("notif_reader_on", false) &&
@@ -238,7 +237,7 @@ class MainActivity : AppCompatActivity() {
                 text=title; textSize=15f; setTextColor(primary); isChecked=prefs.getBoolean(key,default)
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
-                    if (themeSwitch) AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
+                    if (themeSwitch) { prefs.edit().putInt("selected_tab",2).apply(); AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO) }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
                         button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -292,6 +291,7 @@ class MainActivity : AppCompatActivity() {
         val names = listOf("Início","Atividade","Ajustes")
         val icons = listOf("⌂","◷","⚙")
         fun select(index: Int) {
+            prefs.edit().putInt("selected_tab",index).apply()
             home.visibility=if(index==0) View.VISIBLE else View.GONE
             activityScroll.visibility=if(index==1) View.VISIBLE else View.GONE
             settingsScroll.visibility=if(index==2) View.VISIBLE else View.GONE
@@ -311,9 +311,15 @@ class MainActivity : AppCompatActivity() {
             }
             tabs.add(tab); nav.addView(tab,LinearLayout.LayoutParams(0,64,1f))
         }
-        shell.addView(nav,LinearLayout.LayoutParams(-1,78))
+        shell.addView(nav,LinearLayout.LayoutParams(-1,(68*resources.displayMetrics.density).toInt()))
         content.addView(shell)
-        select(0)
+        nav.setOnApplyWindowInsetsListener { view, insets ->
+            val bottom=if(Build.VERSION.SDK_INT>=30) insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom else insets.systemWindowInsetBottom
+            view.setPadding(0,4,0,bottom+4)
+            view.layoutParams=view.layoutParams.apply { height=(68*resources.displayMetrics.density).toInt()+bottom }
+            insets
+        }
+        select(prefs.getInt("selected_tab",0).coerceIn(0,2))
     }
 
     private fun updateSpeechRateLabel() {
