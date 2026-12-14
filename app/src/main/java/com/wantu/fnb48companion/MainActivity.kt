@@ -445,7 +445,7 @@ class MainActivity : AppCompatActivity() {
                 })
                 body.addView(com.google.android.material.button.MaterialButton(this@MainActivity).apply {
                     text="Aplicar cor"; isAllCaps=false
-                    setOnClickListener { applyButtonColor(picker.selectedColor(brightness.progress.coerceAtLeast(1)/100f)); sheet.dismiss() }
+                    setOnClickListener { applyAccent(picker.selectedColor(brightness.progress.coerceAtLeast(1)/100f)); sheet.dismiss() }
                 },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(10) })
                 sheet.setContentView(body); sheet.show()
             }
@@ -696,6 +696,30 @@ class MainActivity : AppCompatActivity() {
         audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
     }
 
+    private fun refreshNowPlaying() {
+        if (!NotificationReaderService.isListenerEnabled(this)) {
+            nowPlayingTitle.text = "Ative o acesso às notificações para ver a mídia"
+            nowPlayingArtist.text = "O Android exige essa permissão para ler a sessão de mídia"
+            nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
+            return
+        }
+        try {
+            val manager=getSystemService(Context.MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+            val sessions=manager.getActiveSessions(android.content.ComponentName(this,NotificationReaderService::class.java))
+            val controller=sessions.firstOrNull { it.playbackState?.state==android.media.session.PlaybackState.STATE_PLAYING } ?: sessions.firstOrNull()
+            val metadata=controller?.metadata
+            nowPlayingTitle.text=metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() } ?: "Nenhuma mídia em reprodução"
+            nowPlayingArtist.text=(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)
+                ?: metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST))?.takeIf { it.isNotBlank() } ?: "O título e a capa aparecerão aqui"
+            val art=metadata?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART)
+                ?: metadata?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
+            if(art!=null) nowPlayingArt.setImageBitmap(art) else nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
+        } catch (_: SecurityException) {
+            nowPlayingTitle.text="Ative o acesso às notificações para ver a mídia"
+            nowPlayingArtist.text=" "
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (::toggleNotifReader.isInitialized) {
@@ -705,7 +729,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (::btStatus.isInitialized) checkConnectedDevices()
         refreshDashboard()
-        sendBroadcast(Intent(NotificationReaderService.ACTION_REQUEST_NOW_PLAYING).setPackage(packageName))
+        refreshNowPlaying()
     }
 
     override fun onDestroy() {
