@@ -1,0 +1,16 @@
+# Android SDK path is machine-specific
+local.properties
+
+# Gradle
+.gradle/
+**/build/
+gradle-app.setting
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+
+# Local build outputs
+*.apk
+*.aab
