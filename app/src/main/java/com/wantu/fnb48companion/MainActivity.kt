@@ -55,6 +55,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnPlayPause: com.google.android.material.button.MaterialButton
     private lateinit var btnNext: Button
     private lateinit var btnDiagnostics: Button
+    private var notificationAccessAction: View? = null
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -180,7 +181,7 @@ class MainActivity : AppCompatActivity() {
         val stroke = if (dark) android.graphics.Color.rgb(53,62,74) else android.graphics.Color.rgb(217,222,229)
         val primary = if (dark) android.graphics.Color.rgb(239,243,248) else android.graphics.Color.rgb(23,33,43)
         val secondary = if (dark) android.graphics.Color.rgb(166,178,192) else android.graphics.Color.rgb(83,97,113)
-        val accent = when (prefs.getString("accent_color","blue")) { "green" -> android.graphics.Color.rgb(46,125,92); "purple" -> android.graphics.Color.rgb(126,87,194); "orange" -> android.graphics.Color.rgb(197,112,48); "pink" -> android.graphics.Color.rgb(190,86,132); else -> android.graphics.Color.rgb(75,112,150) }
+        var accent = prefs.getInt("accent_custom", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE } ?: accentColor(prefs.getString("accent_color","blue") ?: "blue")
 
         fun hideCard(view: View) {
             var p = view.parent as? View
@@ -256,7 +257,10 @@ class MainActivity : AppCompatActivity() {
                 compoundDrawablePadding=12
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
-                    if (themeSwitch) { window.decorView.animate().alpha(0f).setDuration(180).withEndAction { AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO); overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out) }.start() }
+                    if (themeSwitch) {
+                        // Deixe o AppCompat recriar a Activity; a animação na janela antiga causava congelamento.
+                        AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
+                    }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
                         button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -317,13 +321,21 @@ class MainActivity : AppCompatActivity() {
         speedBox.addView(speedValue)
         speedBox.addView(TextView(this).apply { text="Ajuste a velocidade em que as mensagens são lidas."; textSize=12f; setTextColor(secondary); setPadding(0,4,0,4) })
         val speedSeek=SeekBar(this).apply {
-            max=100; progress=(prefs.getInt("reader_speed",10).coerceIn(5,15)-5)*10; splitTrack=false; setPadding(4,8,4,8)
-            progressTintList=android.content.res.ColorStateList.valueOf(accent); thumbTintList=android.content.res.ColorStateList.valueOf(accent); progressBackgroundTintList=android.content.res.ColorStateList.valueOf(stroke)
+            max=100
+            progress=(prefs.getInt("reader_speed",10).coerceIn(5,15)-5)*10
+            splitTrack=false
+            setPadding(dp(10),dp(10),dp(10),dp(10))
+            minimumHeight=dp(40)
+            progressDrawable=android.graphics.drawable.LayerDrawable(arrayOf(
+                GradientDrawable().apply { shape=GradientDrawable.RECTANGLE; cornerRadius=dp(8).toFloat(); setColor(stroke); setSize(-1,dp(7)) },
+                android.graphics.drawable.ClipDrawable(GradientDrawable().apply { shape=GradientDrawable.RECTANGLE; cornerRadius=dp(8).toFloat(); setColor(accent); setSize(-1,dp(7)) },Gravity.START,android.graphics.drawable.ClipDrawable.HORIZONTAL)
+            )).apply { setId(0,android.R.id.background); setId(1,android.R.id.progress) }
+            thumbTintList=android.content.res.ColorStateList.valueOf(accent)
             setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
                     val rate=5+(p/10)
                     prefs.edit().putInt("reader_speed",rate).apply()
-                    speedValue.text="Velocidade da fala · "+(rate/10f).toString()+"x"
+                    speedValue.text="Velocidade da fala · "+String.format(Locale.getDefault(),"%.1fx",rate/10f)
                     if (::speechRate.isInitialized) speechRate.progress=p*10
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
@@ -355,16 +367,17 @@ class MainActivity : AppCompatActivity() {
         fun action(label: String, callback: () -> Unit) {
             settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply { text=label; isAllCaps=false; setOnClickListener { callback() } }, LinearLayout.LayoutParams(-1,-2).apply { topMargin=6 })
         }
-        action("Permissão de acesso às notificações") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-        action("Abrir configurações de Bluetooth") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-        action("Zerar histórico e estatísticas") {
-            prefs.edit().putLong("total_connected_ms",0L).putInt("connection_count",0).putLong("active_session_start",0L).putString("connection_history","[]").apply()
-            refreshDashboard(); usage.text=usageStats.text; history.text=historyText.text
+        notificationAccessAction = com.google.android.material.button.MaterialButton(this).apply {
+            text="Permissão de acesso às notificações"; isAllCaps=false
+            visibility=if(NotificationReaderService.isListenerEnabled(this@MainActivity)) View.GONE else View.VISIBLE
+            setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         }
+        settingsPage.addView(notificationAccessAction,LinearLayout.LayoutParams(-1,-2))
+        action("Abrir configurações de Bluetooth") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
         section(settingsPage, "Compatibilidade do FN-B48")
         infoCard(settingsPage, "Recursos não expostos pelo fone", "O FN-B48 não disponibiliza comandos confirmados para equalizador interno, ANC/transparência, personalização de gestos, bateria ou atualização de firmware. Esses controles não serão simulados.")
 
-        val nav = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(surface); elevation=12f; setPadding(0,dp(5),0,dp(8)); minimumHeight=dp(76) }
+        val nav = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(surface); elevation=12f; setPadding(0,dp(3),0,dp(3)); minimumHeight=dp(58); clipChildren=false; clipToPadding=false }
         window.navigationBarColor=surface
         if(android.os.Build.VERSION.SDK_INT>=26) {
             @Suppress("DEPRECATION")
@@ -372,8 +385,8 @@ class MainActivity : AppCompatActivity() {
         }
         ViewCompat.setOnApplyWindowInsetsListener(nav) { view, insets ->
             val bottom=insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            view.setPadding(0,dp(5),0,bottom+dp(8))
-            view.layoutParams=view.layoutParams.apply { height=dp(76)+bottom }
+            view.setPadding(0,dp(3),0,bottom+dp(3))
+            view.layoutParams=view.layoutParams.apply { height=dp(58)+bottom }
             insets
         }
         val names = listOf("Início","Atividade","Ajustes")
@@ -392,14 +405,14 @@ class MainActivity : AppCompatActivity() {
         }
         names.forEachIndexed { i, name ->
             val tab=LinearLayout(this).apply {
-                orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(2,4,2,4); isClickable=true; isFocusable=true; minimumHeight=(72*resources.displayMetrics.density).toInt()
-                addView(TextView(this@MainActivity).apply { text=icons[i]; textSize=22f; gravity=Gravity.CENTER; setTextColor(secondary); includeFontPadding=false },LinearLayout.LayoutParams(-1,27))
-                addView(TextView(this@MainActivity).apply { text=name; textSize=12f; gravity=Gravity.CENTER; setTypeface(null,android.graphics.Typeface.BOLD); setTextColor(secondary); includeFontPadding=false; maxLines=1 },LinearLayout.LayoutParams(-1,20))
+                orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(2,dp(2),2,dp(2)); isClickable=true; isFocusable=true; minimumHeight=dp(52); clipChildren=false; clipToPadding=false
+                addView(TextView(this@MainActivity).apply { text=icons[i]; textSize=20f; gravity=Gravity.CENTER; setTextColor(secondary); includeFontPadding=false },LinearLayout.LayoutParams(-1,dp(25)))
+                addView(TextView(this@MainActivity).apply { text=name; textSize=11f; gravity=Gravity.CENTER; setTypeface(null,android.graphics.Typeface.BOLD); setTextColor(secondary); includeFontPadding=false; maxLines=1 },LinearLayout.LayoutParams(-1,dp(18)))
                 setOnClickListener { select(i) }
             }
             tabs.add(tab); nav.addView(tab,LinearLayout.LayoutParams(0,-1,1f))
         }
-        shell.addView(nav,LinearLayout.LayoutParams(-1,(76*resources.displayMetrics.density).toInt()))
+        shell.addView(nav,LinearLayout.LayoutParams(-1,dp(58)))
         content.addView(shell)
         select(prefs.getInt("selected_tab",0).coerceIn(0,2))
     }
@@ -554,6 +567,7 @@ class MainActivity : AppCompatActivity() {
         if (::toggleNotifReader.isInitialized) {
             val enabled = NotificationReaderService.isListenerEnabled(this)
             toggleNotifReader.isChecked = enabled && prefs.getBoolean("notif_reader_on", false)
+            notificationAccessAction?.visibility = if (enabled) View.GONE else View.VISIBLE
         }
         if (::btStatus.isInitialized) checkConnectedDevices()
         refreshDashboard()
