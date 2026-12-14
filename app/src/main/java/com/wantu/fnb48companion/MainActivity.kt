@@ -73,9 +73,16 @@ class MainActivity : AppCompatActivity() {
                         intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
                     }
                     btStatus.text = "Fone conectado"
-                    batteryText.text = "--%"
+                    batteryText.text = "Indisponível"
                     speak("Fone conectado")
                     updateLastSeen()
+                }
+                BluetoothDevice.ACTION_BATTERY_LEVEL_CHANGED -> {
+                    val level = intent.getIntExtra(BluetoothDevice.EXTRA_BATTERY_LEVEL, -1)
+                    if (level in 0..100) {
+                        prefs.edit().putInt("battery_level", level).apply()
+                        batteryText.text = "$level%"
+                    }
                 }
                 BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                     btStatus.text = "Fone desconectado"
@@ -114,7 +121,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnSpeakBattery.setOnClickListener {
-            speak("O nível de bateria do fone não está disponível pelo Android.")
+            val level = prefs.getInt("battery_level", -1)
+            if (level in 0..100) speak("A bateria do fone está em $level por cento.")
+            else speak("O nível de bateria do fone não está disponível pelo Android.")
         }
         btnAlarm.setOnClickListener { toggleAlarm() }
         btnPrevious.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
@@ -149,6 +158,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         updateLastSeen()
+        val savedBattery = prefs.getInt("battery_level", -1)
+        batteryText.text = if (savedBattery in 0..100) "$savedBattery%" else "Indisponível"
         registerBluetoothReceiver()
         checkPermissions()
     }
@@ -157,6 +168,7 @@ class MainActivity : AppCompatActivity() {
         val filter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            if (Build.VERSION.SDK_INT >= 33) addAction(BluetoothDevice.ACTION_BATTERY_LEVEL_CHANGED)
         }
         ContextCompat.registerReceiver(this, btReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
         receiverRegistered = true
