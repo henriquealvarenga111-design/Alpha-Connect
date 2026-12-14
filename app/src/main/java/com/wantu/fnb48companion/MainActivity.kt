@@ -11,6 +11,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.Manifest.permission.RECORD_AUDIO
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -45,6 +46,16 @@ class MainActivity : AppCompatActivity() {
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { checkConnectedDevices() }
+
+    private val micPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) startTransparency()
+        else {
+            toggleTransparency.isChecked = false
+            Toast.makeText(this, "Permissão de microfone necessária para o áudio ambiente.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     private val btReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -98,10 +109,18 @@ class MainActivity : AppCompatActivity() {
         }
         btnAlarm.setOnClickListener { toggleAlarm() }
 
-        toggleTransparency.isEnabled = false
         toggleTransparency.isChecked = false
-        toggleTransparency.textOn = "Transparência indisponível nesta versão"
-        toggleTransparency.textOff = "Transparência indisponível nesta versão"
+        toggleTransparency.setOnCheckedChangeListener { _, checked ->
+            if (checked) {
+                if (ContextCompat.checkSelfPermission(this, RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    startTransparency()
+                } else {
+                    micPermissionLauncher.launch(RECORD_AUDIO)
+                }
+            } else {
+                stopService(Intent(this, TransparencyService::class.java))
+            }
+        }
 
         toggleNotifReader.isChecked = prefs.getBoolean("notif_reader_on", false) &&
             NotificationReaderService.isListenerEnabled(this)
@@ -167,6 +186,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun startTransparency() {
+        try {
+            ContextCompat.startForegroundService(this, Intent(this, TransparencyService::class.java))
+            Toast.makeText(this, "Áudio ambiente iniciado. Use volume baixo no primeiro teste.", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            toggleTransparency.isChecked = false
+            Toast.makeText(this, "Não foi possível iniciar o áudio ambiente.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun updateLastSeen() {
         val last = prefs.getLong("last_disconnect", -1L)
         lastSeenText.text = if (last > 0) {
@@ -188,11 +217,11 @@ class MainActivity : AppCompatActivity() {
         alarmPlaying = true
         btnAlarm.text = "Parar alarme"
         alarmThread = Thread {
-            val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 85)
+            val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
             try {
                 while (alarmPlaying) {
-                    tone.startTone(ToneGenerator.TONE_PROP_BEEP, 300)
-                    Thread.sleep(450)
+                    tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 450)
+                    Thread.sleep(650)
                 }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
