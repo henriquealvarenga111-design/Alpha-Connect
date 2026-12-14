@@ -92,7 +92,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        installTabNavigation()
 
         btStatus = findViewById(R.id.btStatus)
         lastSeenText = findViewById(R.id.lastSeenText)
@@ -110,6 +109,9 @@ class MainActivity : AppCompatActivity() {
         btnNext = findViewById(R.id.btnNext)
         btnTestNotification = findViewById(R.id.btnTestNotification)
         btnDiagnostics = findViewById(R.id.btnDiagnostics)
+
+        // Monta a navegação somente depois de inicializar todas as views usadas por ela.
+        installTabNavigation()
 
         bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
         tts = TextToSpeech(this) { status ->
