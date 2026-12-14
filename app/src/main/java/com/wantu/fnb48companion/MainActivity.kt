@@ -356,12 +356,10 @@ class MainActivity : AppCompatActivity() {
         }
         shell.addView(nav,LinearLayout.LayoutParams(-1,(68*resources.displayMetrics.density).toInt()))
         content.addView(shell)
-        nav.setOnApplyWindowInsetsListener { view, insets ->
-            val bottom=if(Build.VERSION.SDK_INT>=30) insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom else insets.systemWindowInsetBottom
-            view.setPadding(0,4,0,bottom+4)
-            view.layoutParams=view.layoutParams.apply { height=(68*resources.displayMetrics.density).toInt()+bottom }
-            insets
-        }
+        val navBarId=resources.getIdentifier("navigation_bar_height","dimen","android")
+        val navBarHeight=if(navBarId>0) resources.getDimensionPixelSize(navBarId) else 0
+        nav.setPadding(0,4,0,navBarHeight+4)
+        nav.layoutParams=nav.layoutParams.apply { height=(68*resources.displayMetrics.density).toInt()+navBarHeight }
         select(prefs.getInt("selected_tab",0).coerceIn(0,2))
     }
 
