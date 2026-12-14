@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnPrevious: Button
     private lateinit var btnPlayPause: Button
     private lateinit var btnNext: Button
+    private lateinit var btnTestNotification: Button
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -101,6 +102,7 @@ class MainActivity : AppCompatActivity() {
         btnPrevious = findViewById(R.id.btnPrevious)
         btnPlayPause = findViewById(R.id.btnPlayPause)
         btnNext = findViewById(R.id.btnNext)
+        btnTestNotification = findViewById(R.id.btnTestNotification)
 
         bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
         tts = TextToSpeech(this) { status ->
@@ -118,6 +120,7 @@ class MainActivity : AppCompatActivity() {
         btnPrevious.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
         btnPlayPause.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
         btnNext.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) }
+        btnTestNotification.setOnClickListener { speak("Este é um teste do leitor de notificações do FN-B48 Companion.") }
 
         toggleTransparency.isChecked = false
         toggleTransparency.setOnCheckedChangeListener { _, checked ->
