@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.FNB48" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:statusBarColor">#0B1018</item>
-        <item name="android:navigationBarColor">#0B1018</item>
-        <item name="android:windowBackground">#0B1018</item>
+    <style name="Theme.FNB48" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:statusBarColor">#F4F5F7</item>
+        <item name="android:navigationBarColor">#F4F5F7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#F4F5F7</item>
+        <item name="android:colorAccent">#26384A</item>
     </style>
 </resources>
