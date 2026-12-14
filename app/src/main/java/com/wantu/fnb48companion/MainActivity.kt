@@ -357,6 +357,12 @@ class MainActivity : AppCompatActivity() {
             })
         }
         speedBox.addView(speedSeek)
+        speedBox.addView(LinearLayout(this).apply {
+            orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
+            addView(TextView(this@MainActivity).apply { text="0,5x"; textSize=11f; setTextColor(secondary); gravity=Gravity.START },LinearLayout.LayoutParams(0,dp(22),1f))
+            addView(TextView(this@MainActivity).apply { text="1,0x"; textSize=12f; setTextColor(accent); setTypeface(null,android.graphics.Typeface.BOLD); gravity=Gravity.CENTER },LinearLayout.LayoutParams(0,dp(22),1f))
+            addView(TextView(this@MainActivity).apply { text="1,5x"; textSize=11f; setTextColor(secondary); gravity=Gravity.END },LinearLayout.LayoutParams(0,dp(22),1f))
+        })
         speedCard.addView(speedBox)
         settingsPage.addView(speedCard,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
         section(settingsPage, "Personalização")
@@ -423,6 +429,39 @@ class MainActivity : AppCompatActivity() {
                 sheet.setContentView(body); sheet.show()
             }
         },LinearLayout.LayoutParams(-1,-2))
+        settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
+            text="Cor dos botões"; isAllCaps=false
+            setOnClickListener {
+                val picker=HueWheelView(this@MainActivity)
+                val sheet=com.google.android.material.bottomsheet.BottomSheetDialog(this@MainActivity)
+                val body=LinearLayout(this@MainActivity).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(18),dp(20),dp(24)); setBackgroundColor(surface) }
+                body.addView(TextView(this@MainActivity).apply { text="Personalizar botões"; textSize=20f; setTextColor(primary); setTypeface(null,android.graphics.Typeface.BOLD) })
+                body.addView(picker,LinearLayout.LayoutParams(-1,dp(250)).apply { topMargin=dp(12) })
+                val preview=ImageButton(this@MainActivity).apply {
+                    setImageResource(R.drawable.ic_play_pause); imageTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+                    background=GradientDrawable().apply { cornerRadius=dp(20).toFloat(); setColor(prefs.getInt("button_custom",accent)) }
+                    scaleType=ImageView.ScaleType.CENTER; isClickable=false
+                }
+                body.addView(preview,LinearLayout.LayoutParams(dp(68),dp(68)).apply { gravity=Gravity.CENTER; topMargin=dp(8) })
+                val brightness=SeekBar(this@MainActivity).apply { max=100; progress=100 }
+                body.addView(TextView(this@MainActivity).apply { text="Luminosidade"; textSize=13f; setTextColor(secondary); setPadding(0,dp(8),0,0) })
+                body.addView(brightness)
+                fun updateButtonPreview() {
+                    preview.background=GradientDrawable().apply { cornerRadius=dp(20).toFloat(); setColor(picker.selectedColor(brightness.progress.coerceAtLeast(1)/100f)) }
+                }
+                picker.onColorChanged={ updateButtonPreview() }
+                brightness.setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { updateButtonPreview() }
+                    override fun onStartTrackingTouch(bar: SeekBar?) {}
+                    override fun onStopTrackingTouch(bar: SeekBar?) {}
+                })
+                body.addView(com.google.android.material.button.MaterialButton(this@MainActivity).apply {
+                    text="Aplicar cor"; isAllCaps=false
+                    setOnClickListener { applyButtonColor(picker.selectedColor(brightness.progress.coerceAtLeast(1)/100f)); sheet.dismiss() }
+                },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(10) })
+                sheet.setContentView(body); sheet.show()
+            }
+        },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
         section(settingsPage, "Conexão e manutenção")
         fun action(label: String, callback: () -> Unit) {
             settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply { text=label; isAllCaps=false; setOnClickListener { callback() } }, LinearLayout.LayoutParams(-1,-2).apply { topMargin=6 })
