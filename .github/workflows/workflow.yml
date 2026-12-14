@@ -6,7 +6,7 @@ on:
       variant:
         description: 'Build variant'
         required: true
-        default: 'release'
+        default: 'debug'
         type: choice
         options:
           - debug
@@ -24,14 +24,35 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup SDK
+      - name: Install Android SDK command-line tools
         run: |
-          mkdir -p $ANDROID_SDK_ROOT
-          yes | sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
-          echo "sdk.dir=$ANDROID_SDK_ROOT" >> $GITHUB_WORKSPACE/local.properties
+          mkdir -p $HOME/android-sdk/cmdline-tools
+          cd $HOME/android-sdk
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q commandlinetools-linux-11076708_latest.zip -d cmdline-tools/latest
+          export ANDROID_SDK_ROOT=$HOME/android-sdk
+          echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> $GITHUB_ENV
+          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
+
+      - name: Accept SDK licenses
+        run: |
+          yes | sdkmanager --licenses
+        env:
+          ANDROID_SDK_ROOT: $HOME/android-sdk
+
+      - name: Install Android platforms and build-tools
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" --sdk_root=$HOME/android-sdk
+        env:
+          ANDROID_SDK_ROOT: $HOME/android-sdk
 
       - name: Build APK
-        run: ./gradlew assemble${{ github.event.inputs.variant }} --no-daemon
+        run: |
+          echo "sdk.dir=$HOME/android-sdk" > local.properties
+          ./gradlew assemble${{ github.event.inputs.variant }} --no-daemon
+        env:
+          ANDROID_SDK_ROOT: $HOME/android-sdk
+          JAVA_HOME: /usr/lib/jvm/temurin-17
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
