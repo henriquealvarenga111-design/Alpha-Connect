@@ -588,6 +588,16 @@ class MainActivity : AppCompatActivity() {
         shell.addView(nav,LinearLayout.LayoutParams(-1,dp(58)))
         content.addView(shell)
         select(prefs.getInt("selected_tab",0).coerceIn(0,2))
+        // Garante contraste consistente: no tema escuro, os textos da interface ficam claros.
+        if (dark) {
+            fun makeDarkTextReadable(view: View) {
+                if (view is TextView) view.setTextColor(android.graphics.Color.WHITE)
+                if (view is android.view.ViewGroup) {
+                    for (index in 0 until view.childCount) makeDarkTextReadable(view.getChildAt(index))
+                }
+            }
+            makeDarkTextReadable(shell)
+        }
         // Reaplica a personalização salva a todos os controles em cada abertura da tela.
         applyButtonColor(buttonColor)
     }
