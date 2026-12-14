@@ -17,6 +17,8 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.KeyEvent
 import android.widget.Button
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.FrameLayout
 import android.view.Gravity
@@ -51,9 +53,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var checkReadMessage: CompoundButton
     private lateinit var speechRate: SeekBar
     private lateinit var speechRateLabel: TextView
-        private lateinit var btnPrevious: Button
-    private lateinit var btnPlayPause: com.google.android.material.button.MaterialButton
-    private lateinit var btnNext: Button
+        private lateinit var btnPrevious: ImageButton
+    private lateinit var btnPlayPause: ImageButton
+    private lateinit var btnNext: ImageButton
     private lateinit var btnDiagnostics: Button
     private var notificationAccessAction: View? = null
 
@@ -126,11 +128,11 @@ class MainActivity : AppCompatActivity() {
 
         btnPrevious.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
         var mediaPaused = false
-        btnPlayPause.setIconResource(R.drawable.ic_play_pause)
+        btnPlayPause.setImageResource(R.drawable.ic_play_pause)
         btnPlayPause.setOnClickListener {
             dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
             mediaPaused = !mediaPaused
-            btnPlayPause.setIconResource(if (mediaPaused) R.drawable.ic_play else R.drawable.ic_pause)
+            btnPlayPause.setImageResource(if (mediaPaused) R.drawable.ic_play else R.drawable.ic_pause)
         }
         btnNext.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) }
         btnDiagnostics.setOnClickListener { runDiagnostics() }
@@ -182,7 +184,13 @@ class MainActivity : AppCompatActivity() {
         val primary = if (dark) android.graphics.Color.rgb(239,243,248) else android.graphics.Color.rgb(23,33,43)
         val secondary = if (dark) android.graphics.Color.rgb(166,178,192) else android.graphics.Color.rgb(83,97,113)
         var accent = prefs.getInt("accent_custom", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE } ?: accentColor(prefs.getString("accent_color","blue") ?: "blue")
-        btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(accent)
+        val buttonColor = prefs.getInt("button_custom", accent)
+        btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(buttonColor)
+        btnPlayPause.imageTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+        btnPrevious.imageTintList=android.content.res.ColorStateList.valueOf(primary)
+        btnNext.imageTintList=android.content.res.ColorStateList.valueOf(primary)
+        btnPrevious.backgroundTintList=android.content.res.ColorStateList.valueOf(surface)
+        btnNext.backgroundTintList=android.content.res.ColorStateList.valueOf(surface)
 
         fun hideCard(view: View) {
             var p = view.parent as? View
@@ -259,8 +267,13 @@ class MainActivity : AppCompatActivity() {
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
                     if (themeSwitch) {
-                        // Deixe o AppCompat recriar a Activity; a animação na janela antiga causava congelamento.
-                        AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
+                        val rootView=findViewById<View>(android.R.id.content)
+                        rootView.animate().cancel()
+                        rootView.animate().alpha(0f).setDuration(160).withEndAction {
+                            rootView.post {
+                                AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
+                            }
+                        }.start()
                     }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
                         button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
@@ -358,12 +371,19 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putInt("accent_custom",color).apply()
             speedSeek.progressTintList=android.content.res.ColorStateList.valueOf(color)
             speedSeek.thumbTintList=android.content.res.ColorStateList.valueOf(color)
-            if(::btnPlayPause.isInitialized) btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(color)
             tabs.forEachIndexed { i, tab ->
                 val c=if(i==prefs.getInt("selected_tab",0)) color else secondary
-                (tab.getChildAt(0) as TextView).setTextColor(c)
+                (tab.getChildAt(0) as ImageView).imageTintList=android.content.res.ColorStateList.valueOf(c)
                 (tab.getChildAt(1) as TextView).setTextColor(c)
             }
+        }
+        fun applyButtonColor(color: Int) {
+            prefs.edit().putInt("button_custom",color).apply()
+            btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(color)
+            btnPrevious.backgroundTintList=android.content.res.ColorStateList.valueOf(surface)
+            btnNext.backgroundTintList=android.content.res.ColorStateList.valueOf(surface)
+            btnPrevious.imageTintList=android.content.res.ColorStateList.valueOf(primary)
+            btnNext.imageTintList=android.content.res.ColorStateList.valueOf(primary)
         }
         settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
             text="Cores prontas"; isAllCaps=false
@@ -431,7 +451,7 @@ class MainActivity : AppCompatActivity() {
             insets
         }
         val names = listOf("Início","Atividade","Ajustes")
-        val icons = listOf("⌂","◷","⚙")
+        val icons = listOf(R.drawable.ic_tab_home,R.drawable.ic_tab_activity,R.drawable.ic_tab_settings)
         fun select(index: Int) {
             prefs.edit().putInt("selected_tab",index).apply()
             home.visibility=if(index==0) View.VISIBLE else View.GONE
@@ -439,7 +459,7 @@ class MainActivity : AppCompatActivity() {
             settingsScroll.visibility=if(index==2) View.VISIBLE else View.GONE
             tabs.forEachIndexed { i, tab ->
                 val c=if(i==index) accent else secondary
-                (tab.getChildAt(0) as TextView).setTextColor(c)
+                (tab.getChildAt(0) as ImageView).imageTintList=android.content.res.ColorStateList.valueOf(c)
                 (tab.getChildAt(1) as TextView).setTextColor(c)
             }
             if(index==1) { refreshDashboard(); usage.text=usageStats.text; history.text=historyText.text; diagnostics.text=diagnosticText.text }
@@ -447,8 +467,11 @@ class MainActivity : AppCompatActivity() {
         names.forEachIndexed { i, name ->
             val tab=LinearLayout(this).apply {
                 orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(2,dp(2),2,dp(2)); isClickable=true; isFocusable=true; minimumHeight=dp(52); clipChildren=false; clipToPadding=false
-                addView(TextView(this@MainActivity).apply { text=icons[i]; textSize=20f; gravity=Gravity.CENTER; setTextColor(secondary); includeFontPadding=false },LinearLayout.LayoutParams(-1,dp(25)))
-                addView(TextView(this@MainActivity).apply { text=name; textSize=11f; gravity=Gravity.CENTER; setTypeface(null,android.graphics.Typeface.BOLD); setTextColor(secondary); includeFontPadding=false; maxLines=1 },LinearLayout.LayoutParams(-1,dp(18)))
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(icons[i]); imageTintList=android.content.res.ColorStateList.valueOf(secondary)
+                    scaleType=ImageView.ScaleType.FIT_CENTER
+                },LinearLayout.LayoutParams(dp(24),dp(24)).apply { gravity=Gravity.CENTER; bottomMargin=dp(3) })
+                addView(TextView(this@MainActivity).apply { text=name; textSize=11f; gravity=Gravity.CENTER; setTypeface(null,android.graphics.Typeface.BOLD); setTextColor(secondary); includeFontPadding=false; maxLines=1 },LinearLayout.LayoutParams(-1,dp(17)))
                 setOnClickListener { select(i) }
             }
             tabs.add(tab); nav.addView(tab,LinearLayout.LayoutParams(0,-1,1f))
