@@ -9,12 +9,10 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
-import android.os.Build
 import android.os.IBinder
 import androidx.core.content.ContextCompat
 
 class TransparencyService : Service() {
-
     @Volatile private var isRunning = false
     private var audioRecord: AudioRecord? = null
     private var audioTrack: AudioTrack? = null
@@ -30,9 +28,16 @@ class TransparencyService : Service() {
     }
 
     private fun buildSelfNotification(): android.app.Notification {
-        return android.app.Notification.Builder(this, "transparency_channel")
-            .setContentTitle("Transparência Ativa")
-            .setContentText("Escutando ambiente")
+        val channelId = "transparency_channel"
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val manager = getSystemService(android.app.NotificationManager::class.java)
+            manager.createNotificationChannel(
+                android.app.NotificationChannel(channelId, "Modo transparência", android.app.NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        return android.app.Notification.Builder(this, channelId)
+            .setContentTitle("Transparência")
+            .setContentText("Serviço de áudio")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .build()
     }
@@ -42,66 +47,56 @@ class TransparencyService : Service() {
             stopSelf()
             return
         }
-
         val sampleRate = 44100
         val channelIn = AudioFormat.CHANNEL_IN_MONO
         val channelOut = AudioFormat.CHANNEL_OUT_MONO
-
-        audioRecord = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
-            sampleRate,
-            channelIn,
-            AudioFormat.ENCODING_PCM_16BIT,
-            AudioRecord.getMinBufferSize(sampleRate, channelIn, AudioFormat.ENCODING_PCM_16BIT) * 2
-        )
-
+        val minBuffer = AudioRecord.getMinBufferSize(sampleRate, channelIn, AudioFormat.ENCODING_PCM_16BIT)
+        if (minBuffer <= 0) {
+            stopSelf()
+            return
+        }
+        audioRecord = AudioRecord(MediaRecorder.AudioSource.MIC, sampleRate, channelIn,
+            AudioFormat.ENCODING_PCM_16BIT, minBuffer * 2)
         audioTrack = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build()
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setSampleRate(sampleRate)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setChannelMask(channelOut)
-                    .build()
-            )
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(sampleRate)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(channelOut).build())
+            .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(minBuffer * 2).build()
 
         audioRecord?.startRecording()
         audioTrack?.play()
-
         processingThread = Thread {
-            val buffer = ShortArray(1024)
-            val outBuffer = ShortArray(1024)
+            val input = ShortArray(1024)
+            val output = ShortArray(1024)
             val gain = 1.8f
-
             while (isRunning) {
-                val readBytes = audioRecord?.read(outBuffer, 0, buffer.size) ?: 0
-                if (readBytes > 0) {
-                    for (i in 0 until buffer.size) {
-                        val sample = outBuffer[i].toInt() * gain
-                        buffer[i] = sample.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt).toShort()
+                val count = audioRecord?.read(input, 0, input.size) ?: 0
+                if (count > 0) {
+                    for (i in 0 until count) {
+                        output[i] = (input[i].toInt() * gain)
+                            .coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
                     }
-                    audioTrack?.write(buffer, 0, buffer.size)
+                    audioTrack?.write(output, 0, count)
                 }
             }
+            releaseAudio()
+        }.also { it.start() }
+    }
 
-            audioRecord?.stop()
-            audioRecord?.release()
-            audioTrack?.stop()
-            audioTrack?.release()
-        }
-        processingThread?.start()
+    private fun releaseAudio() {
+        try { audioRecord?.stop() } catch (_: Exception) {}
+        audioRecord?.release()
+        audioRecord = null
+        try { audioTrack?.stop() } catch (_: Exception) {}
+        audioTrack?.release()
+        audioTrack = null
     }
 
     override fun onDestroy() {
         isRunning = false
         processingThread?.join(500)
+        releaseAudio()
         super.onDestroy()
     }
 
