@@ -57,7 +57,24 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnPlayPause: ImageButton
     private lateinit var btnNext: ImageButton
     private lateinit var btnDiagnostics: Button
+    private lateinit var nowPlayingArt: ImageView
+    private lateinit var nowPlayingTitle: TextView
+    private lateinit var nowPlayingArtist: TextView
     private var notificationAccessAction: View? = null
+    private var nowPlayingReceiverRegistered = false
+    private val nowPlayingReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != NotificationReaderService.ACTION_NOW_PLAYING) return
+            val title = intent.getStringExtra("title").orEmpty()
+            val artist = intent.getStringExtra("artist").orEmpty()
+            val art = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra("art", android.graphics.Bitmap::class.java) else {
+                @Suppress("DEPRECATION") intent.getParcelableExtra("art")
+            }
+            nowPlayingTitle.text = title.ifBlank { "Nenhuma mídia em reprodução" }
+            nowPlayingArtist.text = artist.ifBlank { "O título e a capa aparecerão aqui" }
+            if (art != null) nowPlayingArt.setImageBitmap(art) else nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
+        }
+    }
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -98,11 +115,6 @@ class MainActivity : AppCompatActivity() {
         AppCompatDelegate.setDefaultNightMode(if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("theme_transition_pending", false)) {
-            getSharedPreferences("fnb48", Context.MODE_PRIVATE).edit().remove("theme_transition_pending").apply()
-            window.decorView.alpha=0f
-            window.decorView.animate().alpha(1f).setDuration(220).start()
-        }
 
         btStatus = findViewById(R.id.btStatus)
         lastSeenText = findViewById(R.id.lastSeenText)
@@ -119,6 +131,11 @@ class MainActivity : AppCompatActivity() {
         btnPlayPause = findViewById(R.id.btnPlayPause)
         btnNext = findViewById(R.id.btnNext)
         btnDiagnostics = findViewById(R.id.btnDiagnostics)
+        nowPlayingArt = findViewById(R.id.nowPlayingArt)
+        nowPlayingTitle = findViewById(R.id.nowPlayingTitle)
+        nowPlayingArtist = findViewById(R.id.nowPlayingArtist)
+        androidx.core.content.ContextCompat.registerReceiver(this, nowPlayingReceiver, android.content.IntentFilter(NotificationReaderService.ACTION_NOW_PLAYING), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        nowPlayingReceiverRegistered = true
 
         // Monta a navegação somente depois de inicializar todas as views usadas por ela.
         installTabNavigation()
@@ -272,14 +289,7 @@ class MainActivity : AppCompatActivity() {
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
                     if (themeSwitch) {
-                        prefs.edit().putBoolean("theme_transition_pending",true).apply()
-                        val rootView=findViewById<View>(android.R.id.content)
-                        rootView.animate().cancel()
-                        rootView.animate().alpha(0f).setDuration(160).withEndAction {
-                            rootView.post {
-                                AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
-                            }
-                        }.start()
+                        AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
                     }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
                         button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
@@ -435,7 +445,7 @@ class MainActivity : AppCompatActivity() {
                 })
                 body.addView(com.google.android.material.button.MaterialButton(this@MainActivity).apply {
                     text="Aplicar cor"; isAllCaps=false
-                    setOnClickListener { applyAccent(picker.selectedColor(brightness.progress.coerceAtLeast(1)/100f)); sheet.dismiss() }
+                    setOnClickListener { applyButtonColor(picker.selectedColor(brightness.progress.coerceAtLeast(1)/100f)); sheet.dismiss() }
                 },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(10) })
                 sheet.setContentView(body); sheet.show()
             }
@@ -485,9 +495,6 @@ class MainActivity : AppCompatActivity() {
         notificationAccessAction = accessButton
         settingsPage.addView(accessButton,LinearLayout.LayoutParams(-1,-2))
         action("Abrir configurações de Bluetooth") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-        section(settingsPage, "Compatibilidade do FN-B48")
-        infoCard(settingsPage, "Recursos não expostos pelo fone", "O FN-B48 não disponibiliza comandos confirmados para equalizador interno, ANC/transparência, personalização de gestos, bateria ou atualização de firmware. Esses controles não serão simulados.")
-
         val nav = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(surface); elevation=12f; setPadding(0,dp(3),0,dp(3)); minimumHeight=dp(58); clipChildren=false; clipToPadding=false }
         window.navigationBarColor=surface
         if(android.os.Build.VERSION.SDK_INT>=26) {
@@ -698,10 +705,12 @@ class MainActivity : AppCompatActivity() {
         }
         if (::btStatus.isInitialized) checkConnectedDevices()
         refreshDashboard()
+        sendBroadcast(Intent(NotificationReaderService.ACTION_REQUEST_NOW_PLAYING).setPackage(packageName))
     }
 
     override fun onDestroy() {
         if (receiverRegistered) unregisterReceiver(btReceiver)
+        if (nowPlayingReceiverRegistered) unregisterReceiver(nowPlayingReceiver)
         tts?.shutdown()
         super.onDestroy()
     }
