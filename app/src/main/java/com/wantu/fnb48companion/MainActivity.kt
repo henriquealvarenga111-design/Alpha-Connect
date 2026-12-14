@@ -30,6 +30,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import android.graphics.drawable.GradientDrawable
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -234,11 +237,11 @@ class MainActivity : AppCompatActivity() {
             val box = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,12,16,12) }
             val sw = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
                 text=title; textSize=15f; setTextColor(primary); isChecked=prefs.getBoolean(key,default)
-                if(themeSwitch) setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_menu_day,0,0,0)
+                if(themeSwitch) setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_moon,0,0,0)
                 compoundDrawablePadding=12
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
-                    if (themeSwitch) { window.decorView.animate().alpha(0.25f).setDuration(120).withEndAction { AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO); window.decorView.alpha=1f }.start() }
+                    if (themeSwitch) { window.decorView.animate().alpha(0f).setDuration(180).withEndAction { AppCompatDelegate.setDefaultNightMode(if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO); overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out) }.start() }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
                         button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
