@@ -36,9 +36,9 @@
                     android:textColor="@color/text_secondary" android:textSize="12sp" android:textStyle="bold"/>
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" android:layout_marginTop="14dp">
                     <com.google.android.material.button.MaterialButton android:id="@+id/btnPrevious" style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1" android:text="" android:contentDescription="Faixa anterior" app:icon="@drawable/ic_skip_previous" app:iconTint="@color/text_primary" app:iconSize="26dp" app:cornerRadius="16dp" app:strokeColor="@color/card_stroke"/>
-                    <com.google.android.material.button.MaterialButton android:id="@+id/btnPlayPause" android:layout_width="0dp" android:layout_height="52dp"
-                        android:layout_weight="1.15" android:layout_marginHorizontal="8dp" android:text="" android:contentDescription="Reproduzir ou pausar" app:icon="@drawable/ic_play_pause" app:iconTint="@color/button_text" app:iconSize="30dp" app:cornerRadius="18dp" app:backgroundTint="@color/accent"/>
+                        android:layout_width="0dp" android:layout_height="60dp" android:layout_weight="1" android:text="" android:contentDescription="Faixa anterior" app:icon="@drawable/ic_skip_previous" app:iconTint="@color/text_primary" app:iconSize="30dp" app:cornerRadius="16dp" app:strokeColor="@color/card_stroke"/>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnPlayPause" android:layout_width="0dp" android:layout_height="60dp"
+                        android:layout_weight="1.08" android:layout_marginHorizontal="8dp" android:text="" android:contentDescription="Reproduzir ou pausar" app:icon="@drawable/ic_play_pause" app:iconTint="@color/button_text" app:iconSize="34dp" app:cornerRadius="18dp" app:backgroundTint="@color/accent"/>
                     <com.google.android.material.button.MaterialButton android:id="@+id/btnNext" style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1" android:text="" android:contentDescription="Próxima faixa" app:icon="@drawable/ic_skip_next" app:iconTint="@color/text_primary" app:iconSize="26dp" app:cornerRadius="16dp" app:strokeColor="@color/card_stroke"/>
                 </LinearLayout>
