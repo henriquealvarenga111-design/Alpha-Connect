@@ -221,6 +221,21 @@ class MainActivity : AppCompatActivity() {
             parent.addView(card, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=12 })
             return valueView
         }
+        fun showPickerSheet(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+            val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+            val root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(20),dp(18),dp(20),dp(24)); background=GradientDrawable().apply { setColor(surface); cornerRadii=floatArrayOf(28f,28f,28f,28f,0f,0f,0f,0f) } }
+            root.addView(View(this).apply { background=GradientDrawable().apply { setColor(stroke); cornerRadius=dp(20).toFloat() } },LinearLayout.LayoutParams(dp(38),dp(4)).apply { gravity=Gravity.CENTER; bottomMargin=dp(18) })
+            root.addView(TextView(this).apply { text=title; textSize=20f; setTextColor(primary); setTypeface(null,android.graphics.Typeface.BOLD); setPadding(dp(2),0,dp(2),dp(14)) })
+            options.forEachIndexed { index, option ->
+                val chosen=index==selected
+                val item=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(14),0,dp(14),0); background=GradientDrawable().apply { setColor(if(chosen) (accent and 0x22ffffff) else surface); cornerRadius=dp(16).toFloat() }; isClickable=true; isFocusable=true }
+                item.addView(TextView(this).apply { text=option; textSize=16f; setTextColor(primary) },LinearLayout.LayoutParams(0,dp(54),1f))
+                item.addView(TextView(this).apply { text=if(chosen) "✓" else "○"; textSize=19f; gravity=Gravity.CENTER; setTextColor(if(chosen) accent else secondary) },LinearLayout.LayoutParams(dp(30),dp(54)))
+                item.setOnClickListener { onSelect(index); sheet.dismiss() }
+                root.addView(item,LinearLayout.LayoutParams(-1,dp(54)).apply { bottomMargin=dp(6) })
+            }
+            sheet.setContentView(root); sheet.show()
+        }
         heading(activityPage, "Sua atividade", "Acompanhe o uso e o estado da conexão Bluetooth.")
         val usage = infoCard(activityPage, "Tempo conectado", usageStats.text.toString())
         val history = infoCard(activityPage, "Histórico de conexão", historyText.text.toString())
@@ -272,16 +287,14 @@ class MainActivity : AppCompatActivity() {
         val durationButton = com.google.android.material.button.MaterialButton(this).apply {
             isAllCaps=false; text="Duração: "+muteLabels[muteIndex]; setCompoundDrawablesWithIntrinsicBounds(0,0,android.R.drawable.arrow_down_float,0); compoundDrawablePadding=10
             setOnClickListener {
-                android.app.AlertDialog.Builder(this@MainActivity).setTitle("Silenciar por")
-                    .setSingleChoiceItems(muteLabels.toTypedArray(),prefs.getInt("mute_duration_index",1).coerceIn(0,5)) { dialog,which ->
-                        prefs.edit().putInt("mute_duration_index",which).apply()
-                        text="Duração: "+muteLabels[which]
-                        if(muteSwitch.isChecked) {
-                            val mins=muteMinutes[which]
-                            prefs.edit().putLong("reader_muted_until",if(mins==0L) Long.MAX_VALUE else System.currentTimeMillis()+mins*60000L).apply()
-                        }
-                        dialog.dismiss()
-                    }.setNegativeButton("Cancelar",null).show()
+                showPickerSheet("Silenciar por",muteLabels,prefs.getInt("mute_duration_index",1).coerceIn(0,5)) { which ->
+                    prefs.edit().putInt("mute_duration_index",which).apply()
+                    text="Duração: "+muteLabels[which]
+                    if(muteSwitch.isChecked) {
+                        val mins=muteMinutes[which]
+                        prefs.edit().putLong("reader_muted_until",if(mins==0L) Long.MAX_VALUE else System.currentTimeMillis()+mins*60000L).apply()
+                    }
+                }
             }
         }
         muteSwitch.setOnCheckedChangeListener { _,checked ->
@@ -327,17 +340,15 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener {
                 val labels=arrayOf("Azul","Verde","Roxo","Laranja","Rosa")
                 val keys=arrayOf("blue","green","purple","orange","pink")
-                android.app.AlertDialog.Builder(this@MainActivity).setTitle("Cor do aplicativo")
-                    .setSingleChoiceItems(labels,keys.indexOf(prefs.getString("accent_color","blue")).coerceAtLeast(0)) { dialog,which ->
-                        prefs.edit().putString("accent_color",keys[which]).apply()
-                        dialog.dismiss()
-                        val liveAccent=accentColor(keys[which])
-                        speedSeek.progressTintList=android.content.res.ColorStateList.valueOf(liveAccent)
-                        speedSeek.thumbTintList=android.content.res.ColorStateList.valueOf(liveAccent)
-                        if(::btnPlayPause.isInitialized) btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(liveAccent)
-                        tabs.forEachIndexed { i, tab -> val color=if(i==prefs.getInt("selected_tab",0)) liveAccent else secondary; (tab.getChildAt(0) as TextView).setTextColor(color); (tab.getChildAt(1) as TextView).setTextColor(color) }
-                        Toast.makeText(this@MainActivity,"Cor de destaque aplicada.",Toast.LENGTH_SHORT).show()
-                    }.setNegativeButton("Cancelar",null).show()
+                showPickerSheet("Cor de destaque",labels.toList(),keys.indexOf(prefs.getString("accent_color","blue")).coerceAtLeast(0)) { which ->
+                    prefs.edit().putString("accent_color",keys[which]).apply()
+                    val liveAccent=accentColor(keys[which])
+                    speedSeek.progressTintList=android.content.res.ColorStateList.valueOf(liveAccent)
+                    speedSeek.thumbTintList=android.content.res.ColorStateList.valueOf(liveAccent)
+                    if(::btnPlayPause.isInitialized) btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(liveAccent)
+                    tabs.forEachIndexed { i, tab -> val color=if(i==prefs.getInt("selected_tab",0)) liveAccent else secondary; (tab.getChildAt(0) as TextView).setTextColor(color); (tab.getChildAt(1) as TextView).setTextColor(color) }
+                    Toast.makeText(this@MainActivity,"Cor de destaque aplicada.",Toast.LENGTH_SHORT).show()
+                }
             }
         },LinearLayout.LayoutParams(-1,-2))
         section(settingsPage, "Conexão e manutenção")
