@@ -8,6 +8,8 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.IBinder
 import androidx.core.content.ContextCompat
@@ -64,23 +66,34 @@ class TransparencyService : Service() {
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(channelOut).build())
             .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(minBuffer * 2).build()
 
+        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        val bluetoothOutput = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+        }
+        if (bluetoothOutput != null) audioTrack?.preferredDevice = bluetoothOutput
+        audioTrack?.setVolume(1.0f)
         audioRecord?.startRecording()
         audioTrack?.play()
         processingThread = Thread {
             val input = ShortArray(1024)
             val output = ShortArray(1024)
-            val gain = 1.8f
+            val gain = 2.2f
             while (isRunning) {
-                val count = audioRecord?.read(input, 0, input.size) ?: 0
+                val count = try { audioRecord?.read(input, 0, input.size) ?: 0 } catch (_: Exception) { -1 }
                 if (count > 0) {
                     for (i in 0 until count) {
                         output[i] = (input[i].toInt() * gain)
                             .coerceIn(Short.MIN_VALUE.toFloat(), Short.MAX_VALUE.toFloat()).toInt().toShort()
                     }
                     audioTrack?.write(output, 0, count)
+                } else if (count < 0) {
+                    isRunning = false
                 }
             }
             releaseAudio()
+            stopSelf()
         }.also { it.start() }
     }
 
