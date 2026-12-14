@@ -256,7 +256,39 @@ class MainActivity : AppCompatActivity() {
         addSwitch("Modo escuro","Interface escura para ambientes com pouca luz.","dark_mode",false,true)
         section(settingsPage, "Leitor de notificações")
         addSwitch("Leitor de notificações","Lê notificações quando o áudio Bluetooth está ativo.","notif_reader_on",false)
-        addSwitch("Silenciar leitor","Pausa temporariamente a leitura sem retirar a permissão.","reader_muted",false)
+        val muteCard = com.google.android.material.card.MaterialCardView(this).apply { radius=18f; cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=1; strokeColor=stroke }
+        val muteBox = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,12,16,12) }
+        val muteLabels = listOf("15 minutos","30 minutos","1 hora","2 horas","4 horas","Até reativar")
+        val muteMinutes = listOf(15L,30L,60L,120L,240L,0L)
+        val muteIndex = prefs.getInt("mute_duration_index",1).coerceIn(0,5)
+        val muteSwitch = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
+            text="Silenciar leitor"; textSize=15f; setTextColor(primary)
+            isChecked=prefs.getLong("reader_muted_until",0L)>System.currentTimeMillis()
+        }
+        val durationButton = com.google.android.material.button.MaterialButton(this).apply {
+            isAllCaps=false; text="Duração: "+muteLabels[muteIndex]
+            setOnClickListener {
+                android.app.AlertDialog.Builder(this@MainActivity).setTitle("Silenciar por")
+                    .setSingleChoiceItems(muteLabels.toTypedArray(),prefs.getInt("mute_duration_index",1).coerceIn(0,5)) { dialog,which ->
+                        prefs.edit().putInt("mute_duration_index",which).apply()
+                        text="Duração: "+muteLabels[which]
+                        if(muteSwitch.isChecked) {
+                            val mins=muteMinutes[which]
+                            prefs.edit().putLong("reader_muted_until",if(mins==0L) Long.MAX_VALUE else System.currentTimeMillis()+mins*60000L).apply()
+                        }
+                        dialog.dismiss()
+                    }.setNegativeButton("Cancelar",null).show()
+            }
+        }
+        muteSwitch.setOnCheckedChangeListener { _,checked ->
+            val idx=prefs.getInt("mute_duration_index",1).coerceIn(0,5)
+            val mins=muteMinutes[idx]
+            prefs.edit().putLong("reader_muted_until",if(!checked) 0L else if(mins==0L) Long.MAX_VALUE else System.currentTimeMillis()+mins*60000L).apply()
+        }
+        muteBox.addView(muteSwitch); muteBox.addView(durationButton)
+        muteBox.addView(TextView(this).apply { text="O leitor volta automaticamente ao fim do período escolhido."; textSize=12f; setTextColor(secondary) })
+        muteCard.addView(muteBox)
+        settingsPage.addView(muteCard,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
         addSwitch("Anunciar nome do aplicativo","Informa de qual aplicativo veio a notificação.","reader_announce_app",true)
         addSwitch("Ler conteúdo da mensagem","Inclui o texto da mensagem na leitura.","reader_announce_message",true)
         addSwitch("Ignorar cartões de música","Filtra notificações de reprodução e controles de mídia.","ignore_media_notifications",true)
@@ -272,7 +304,6 @@ class MainActivity : AppCompatActivity() {
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
         }, LinearLayout.LayoutParams(-1,-2))
-        settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply { text="Testar leitura em voz alta"; isAllCaps=false; setOnClickListener { speak("Este é um teste do leitor de notificações do FN-B48 Companion.") } }, LinearLayout.LayoutParams(-1,-2))
         section(settingsPage, "Conexão e manutenção")
         fun action(label: String, callback: () -> Unit) {
             settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply { text=label; isAllCaps=false; setOnClickListener { callback() } }, LinearLayout.LayoutParams(-1,-2).apply { topMargin=6 })
