@@ -51,7 +51,6 @@ class MainActivity : AppCompatActivity() {
         private lateinit var btnPrevious: Button
     private lateinit var btnPlayPause: com.google.android.material.button.MaterialButton
     private lateinit var btnNext: Button
-    private lateinit var btnTestNotification: Button
     private lateinit var btnDiagnostics: Button
 
     private var tts: TextToSpeech? = null
@@ -108,7 +107,6 @@ class MainActivity : AppCompatActivity() {
         btnPrevious = findViewById(R.id.btnPrevious)
         btnPlayPause = findViewById(R.id.btnPlayPause)
         btnNext = findViewById(R.id.btnNext)
-        btnTestNotification = findViewById(R.id.btnTestNotification)
         btnDiagnostics = findViewById(R.id.btnDiagnostics)
 
         // Monta a navegação somente depois de inicializar todas as views usadas por ela.
