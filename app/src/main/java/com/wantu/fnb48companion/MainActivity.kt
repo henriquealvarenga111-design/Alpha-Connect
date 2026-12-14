@@ -140,7 +140,7 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             needed.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        if (needed.isNotEmpty()) permissionLauncher.launch(needed) else checkConnectedDevices()
+        if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray()) else checkConnectedDevices()
     }
 
     @Suppress("DEPRECATION")
