@@ -148,6 +148,7 @@ class MainActivity : AppCompatActivity() {
         checkReadMessage.isChecked = prefs.getBoolean("reader_announce_message", true)
         checkReadApp.setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("reader_announce_app", checked).apply() }
         checkReadMessage.setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("reader_announce_message", checked).apply() }
+        speechRate.max = 10
         speechRate.progress = prefs.getInt("reader_speed", 10).coerceIn(5, 15) - 5
         updateSpeechRateLabel()
         speechRate.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -300,7 +301,7 @@ class MainActivity : AppCompatActivity() {
         speedBox.addView(speedValue)
         speedBox.addView(TextView(this).apply { text="Ajuste a velocidade em que as mensagens são lidas."; textSize=12f; setTextColor(secondary); setPadding(0,4,0,4) })
         val speedSeek=SeekBar(this).apply {
-            max=15; progress=prefs.getInt("reader_speed",10).coerceIn(5,20)-5; splitTrack=false; setPadding(4,8,4,8)
+            max=10; progress=prefs.getInt("reader_speed",10).coerceIn(5,15)-5; splitTrack=false; setPadding(4,8,4,8)
             progressTintList=android.content.res.ColorStateList.valueOf(accent); thumbTintList=android.content.res.ColorStateList.valueOf(accent); progressBackgroundTintList=android.content.res.ColorStateList.valueOf(stroke)
             setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
@@ -317,6 +318,7 @@ class MainActivity : AppCompatActivity() {
         speedCard.addView(speedBox)
         settingsPage.addView(speedCard,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
         section(settingsPage, "Personalização")
+        val tabs = mutableListOf<LinearLayout>()
         settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
             text="Cor de destaque"; isAllCaps=false
             setOnClickListener {
@@ -349,7 +351,6 @@ class MainActivity : AppCompatActivity() {
         infoCard(settingsPage, "Recursos não expostos pelo fone", "O FN-B48 não disponibiliza comandos confirmados para equalizador interno, ANC/transparência, personalização de gestos, bateria ou atualização de firmware. Esses controles não serão simulados.")
 
         val nav = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(surface); elevation=12f; setPadding(0,2,0,2); minimumHeight=(76*resources.displayMetrics.density).toInt() }
-        val tabs = mutableListOf<LinearLayout>()
         val names = listOf("Início","Atividade","Ajustes")
         val icons = listOf("⌂","◷","⚙")
         fun select(index: Int) {
