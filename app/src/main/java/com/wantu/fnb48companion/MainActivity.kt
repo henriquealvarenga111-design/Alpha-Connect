@@ -182,7 +182,7 @@ class MainActivity : AppCompatActivity() {
             val scroll = android.widget.ScrollView(this).apply {
                 isFillViewport = true
                 visibility = View.GONE
-                addView(column, android.widget.ScrollView.LayoutParams(-1, -2))
+                addView(column, android.widget.FrameLayout.LayoutParams(-1, -2))
             }
             pages.addView(scroll, FrameLayout.LayoutParams(-1, -1))
             return scroll to column
