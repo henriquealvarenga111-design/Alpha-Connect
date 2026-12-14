@@ -28,7 +28,7 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
         val prefs = getSharedPreferences("fnb48", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("notif_reader_on", false) || prefs.getBoolean("reader_muted", false) || !ttsReady) return
+        if (!prefs.getBoolean("notif_reader_on", false) || prefs.getLong("reader_muted_until", 0L) > System.currentTimeMillis() || !ttsReady) return
         if (sbn.packageName == packageName || sbn.isOngoing) return
         if (sbn.notification.flags and android.app.Notification.FLAG_GROUP_SUMMARY != 0) return
         val extras = sbn.notification.extras
