@@ -47,13 +47,8 @@
         <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginBottom="14dp" app:cardBackgroundColor="@color/card" app:cardCornerRadius="18dp" app:strokeColor="@color/card_stroke" app:strokeWidth="1dp">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="18dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="BATERIA" android:textColor="@color/text_secondary" android:textSize="12sp" android:textStyle="bold"/>
-                <TextView android:id="@+id/batteryText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Indisponível"
-                    android:textColor="@color/text_primary" android:textSize="26sp" android:textStyle="bold" android:layout_marginTop="8dp"/>
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="O Android ainda não disponibiliza a porcentagem de bateria deste modelo."
-                    android:textColor="@color/text_secondary" android:textSize="13sp" android:layout_marginTop="5dp"/>
-                <com.google.android.material.button.MaterialButton android:id="@+id/btnSpeakBattery" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="Ouvir status da bateria" android:textAllCaps="false" android:textColor="@color/text_primary" android:layout_marginTop="12dp" app:cornerRadius="12dp" app:backgroundTint="@color/button_secondary"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="STATUS DO DISPOSITIVO" android:textColor="@color/text_secondary" android:textSize="12sp" android:textStyle="bold"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="A bateria do FN-B48 não é disponibilizada pelo Android neste modelo." android:textColor="@color/text_primary" android:textSize="14sp" android:layout_marginTop="10dp"/>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
         <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -62,12 +57,11 @@
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="LEITOR DE NOTIFICAÇÕES" android:textColor="@color/text_secondary" android:textSize="12sp" android:textStyle="bold"/>
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Lê notificações em voz alta quando o fone está conectado. Cartões de música são ignorados."
                     android:textColor="@color/text_secondary" android:textSize="13sp" android:layout_marginTop="7dp"/>
-                <ToggleButton android:id="@+id/toggleNotifReader" android:layout_width="match_parent" android:layout_height="52dp"
-                    android:textOn="Leitor ativado" android:textOff="Ativar leitor" android:layout_marginTop="12dp" android:backgroundTint="@color/button_secondary" android:textColor="@color/text_primary"/>
-                <CheckBox android:id="@+id/checkReadApp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Anunciar nome do aplicativo" android:textColor="@color/text_primary"/>
-                <CheckBox android:id="@+id/checkReadMessage" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ler conteúdo da mensagem" android:textColor="@color/text_primary"/>
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/toggleNotifReader" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Leitor de notificações" android:textColor="@color/text_primary" android:layout_marginTop="12dp" app:thumbTint="@color/accent" app:trackTint="@color/button_secondary"/>
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/checkReadApp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Anunciar nome do aplicativo" android:textColor="@color/text_primary"/>
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/checkReadMessage" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ler conteúdo da mensagem" android:textColor="@color/text_primary"/>
                 <TextView android:id="@+id/speechRateLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Velocidade da voz: 1.0x" android:textColor="@color/text_primary" android:textSize="13sp"/>
-                <SeekBar android:id="@+id/speechRate" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="15"/>
+                <SeekBar android:id="@+id/speechRate" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="15" android:progressTint="@color/accent" android:progressBackgroundTint="@color/card_stroke" android:thumbTint="@color/accent"/>
                 <com.google.android.material.button.MaterialButton android:id="@+id/btnTestNotification" android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:text="Testar leitura em voz alta" android:textAllCaps="false" android:textColor="@color/text_primary" android:layout_marginTop="8dp" app:cornerRadius="12dp" app:backgroundTint="@color/button_secondary"/>
             </LinearLayout>
