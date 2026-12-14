@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FN-B48 Companion</string>
+    <string name="transparency_channel">Transparência</string>
+    <string name="notif_channel">Avisos do Fone</string>
+</resources>

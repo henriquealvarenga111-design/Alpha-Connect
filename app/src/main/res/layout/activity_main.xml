@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0F172A"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="FN-B48 Companion"
+            android:textColor="#22D3EE"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:id="@+id/btStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Verificando fone..."
+            android:textColor="#94A3B8"
+            android:textSize="14sp"
+            android:layout_marginBottom="20dp" />
+
+        <!-- Bateria -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#1E293B"
+            android:padding="18dp"
+            android:layout_marginBottom="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="BATERIA DO FONE"
+                android:textColor="#64748B"
+                android:textSize="12sp"
+                android:letterSpacing="0.1" />
+
+            <TextView
+                android:id="@+id/batteryText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="--%"
+                android:textColor="#22D3EE"
+                android:textSize="40sp"
+                android:textStyle="bold"
+                android:layout_marginTop="6dp" />
+
+            <Button
+                android:id="@+id/btnSpeakBattery"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Falar bateria em voz alta"
+                android:layout_marginTop="10dp" />
+        </LinearLayout>
+
+        <!-- Transparência -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#1E293B"
+            android:padding="18dp"
+            android:layout_marginBottom="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="MODO TRANSPARÊNCIA"
+                android:textColor="#64748B"
+                android:textSize="12sp"
+                android:letterSpacing="0.1" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Escuta o ambiente pelo microfone do celular e toca no fone."
+                android:textColor="#94A3B8"
+                android:textSize="13sp"
+                android:layout_marginTop="6dp" />
+
+            <ToggleButton
+                android:id="@+id/toggleTransparency"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textOn="Transparência ATIVA"
+                android:textOff="Transparência DESLIGADA"
+                android:layout_marginTop="10dp" />
+        </LinearLayout>
+
+        <!-- Localizador -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#1E293B"
+            android:padding="18dp"
+            android:layout_marginBottom="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="LOCALIZADOR DE FONE"
+                android:textColor="#64748B"
+                android:textSize="12sp"
+                android:letterSpacing="0.1" />
+
+            <TextView
+                android:id="@+id/lastSeenText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Última desconexão: nunca"
+                android:textColor="#94A3B8"
+                android:textSize="13sp"
+                android:layout_marginTop="6dp" />
+
+            <Button
+                android:id="@+id/btnAlarm"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Tocar alarme de busca"
+                android:layout_marginTop="10dp" />
+        </LinearLayout>
+
+        <!-- Leitor de notificações -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#1E293B"
+            android:padding="18dp"
+            android:layout_marginBottom="30dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="LEITOR DE NOTIFICAÇÕES"
+                android:textColor="#64748B"
+                android:textSize="12sp"
+                android:letterSpacing="0.1" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Lê mensagens recebidas no fone quando ele está conectado."
+                android:textColor="#94A3B8"
+                android:textSize="13sp"
+                android:layout_marginTop="6dp" />
+
+            <ToggleButton
+                android:id="@+id/toggleNotifReader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textOn="Leitor ATIVO"
+                android:textOff="Leitor DESLIGADO"
+                android:layout_marginTop="10dp" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

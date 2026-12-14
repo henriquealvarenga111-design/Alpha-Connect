@@ -14,3 +14,13 @@ gradle-app.setting
 # Local build outputs
 *.apk
 *.aab
+*.jks
+*.keystore
+local.properties
+android-sdk/
+jdk/
+jdk*/
+.gradle/
+**/build/
+*.apk
+*.aab
