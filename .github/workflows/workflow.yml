@@ -1,4 +1,4 @@
-name: Build Alpha Conect APK
+name: Build Alpha Connect APK
 
 concurrency:
   group: fn-b48-android-build
@@ -79,7 +79,7 @@ jobs:
               ;;
           esac
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle "$GRADLE_TASK" --no-daemon -PVERSION_CODE=${{ github.run_number }} -PVERSION_NAME=1.00
+          gradle "$GRADLE_TASK" --no-daemon -PVERSION_CODE=${{ github.run_number }} -PVERSION_NAME=1.01
 
       - name: Verify APK output
         shell: bash
@@ -94,12 +94,12 @@ jobs:
       - name: Name APK for in-app updater
         if: env.BUILD_VARIANT == 'debug'
         shell: bash
-        run: mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Alpha-Conect-debug.apk
+        run: mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Alpha-Connect-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Alpha-Conect-${{ env.BUILD_VARIANT }}
+          name: Alpha-Connect-${{ env.BUILD_VARIANT }}
           path: app/build/outputs/apk/${{ env.BUILD_VARIANT }}/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -109,7 +109,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Alpha Conect 1.00
-          body: "Atualização automática do Alpha Conect."
+          name: Alpha Connect 1.01
+          body: "Atualização automática do Alpha Connect."
           make_latest: true
           files: app/build/outputs/apk/debug/*.apk
