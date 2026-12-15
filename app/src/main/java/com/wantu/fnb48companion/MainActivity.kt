@@ -1469,7 +1469,7 @@ class MainActivity : AppCompatActivity() {
         position = if (duration > 0L) position.coerceIn(0L, duration) else 0L
         mediaElapsed.text = formatMediaTime(position)
         mediaDuration.text = formatMediaTime(duration)
-        mediaProgress.isEnabled = duration > 0L && controller != null && state?.actions?.and(android.media.session.PlaybackState.ACTION_SEEK_TO) != 0L
+        mediaProgress.isEnabled = duration > 0L && controller != null && state != null && (state.actions and android.media.session.PlaybackState.ACTION_SEEK_TO) != 0L
         if (!isTrackingMediaProgress) {
             mediaProgress.progress = if (duration > 0L) ((position * 1000L) / duration).toInt() else 0
         }
