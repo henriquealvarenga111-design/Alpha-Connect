@@ -1,5 +1,9 @@
 name: Build FN-B48 Companion APK
 
+concurrency:
+  group: fn-b48-android-build
+  cancel-in-progress: true
+
 on:
   push:
     branches:
