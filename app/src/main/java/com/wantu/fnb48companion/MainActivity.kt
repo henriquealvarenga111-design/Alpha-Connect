@@ -114,20 +114,6 @@ class MainActivity : AppCompatActivity() {
         AppCompatDelegate.setDefaultNightMode(if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("theme_transition_pending", false)) {
-            getSharedPreferences("fnb48", Context.MODE_PRIVATE).edit().remove("theme_transition_pending").apply()
-            window.decorView.alpha = 0f
-            window.decorView.scaleX = 0.985f
-            window.decorView.scaleY = 0.985f
-            window.decorView.translationY = dp(10).toFloat()
-            window.decorView.post {
-                window.decorView.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-                    .setDuration(380L)
-                    .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
-                    .start()
-            }
-        }
-
         btStatus = findViewById(R.id.btStatus)
         lastSeenText = findViewById(R.id.lastSeenText)
         connectionDetails = findViewById(R.id.connectionDetails)
@@ -421,18 +407,13 @@ class MainActivity : AppCompatActivity() {
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
                     if (themeSwitch) {
-                        prefs.edit().putBoolean("theme_transition_pending", true).apply()
+                        // Let AppCompat recreate the Activity with the new theme.
+                        // Avoid animating decorView: it causes partial redraws and visual jumps
+                        // while Android is replacing themed resources.
                         window.decorView.animate().cancel()
-                        window.decorView.animate().alpha(0f).scaleX(0.985f).scaleY(0.985f)
-                            .translationY(dp(10).toFloat())
-                            .setDuration(170L)
-                            .setInterpolator(android.view.animation.PathInterpolator(0.4f, 0f, 1f, 1f))
-                            .withEndAction {
-                                AppCompatDelegate.setDefaultNightMode(
-                                    if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-                                )
-                                overridePendingTransition(0, 0)
-                            }.start()
+                        AppCompatDelegate.setDefaultNightMode(
+                            if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+                        )
                     }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
                         button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
