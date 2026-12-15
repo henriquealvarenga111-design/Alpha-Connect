@@ -87,6 +87,11 @@ jobs:
           fi
           find "$APK_DIR" -maxdepth 1 -type f -name "*.apk" -print
 
+      - name: Name APK for in-app updater
+        if: env.BUILD_VARIANT == 'debug'
+        shell: bash
+        run: mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/FN-B48-Companion-debug.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
