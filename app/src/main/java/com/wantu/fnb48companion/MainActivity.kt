@@ -281,18 +281,26 @@ class MainActivity : AppCompatActivity() {
                 val outgoing = getChildAt(currentTab)
                 val incoming = getChildAt(target)
                 if (commit) {
-                    outgoing?.animate()?.translationX(if (target > currentTab) -width else width)
-                        ?.setDuration(220L)?.setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
-                        ?.withEndAction { outgoing.visibility = View.GONE; outgoing.translationX = 0f }?.start()
-                    incoming?.animate()?.translationX(0f)?.setDuration(220L)
-                        ?.setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))?.start()
+                    outgoing?.let { page ->
+                        page.animate().translationX(if (target > currentTab) -width else width)
+                            .setDuration(220L).setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+                            .withEndAction { page.visibility = View.GONE; page.translationX = 0f }.start()
+                    }
+                    incoming?.let { page ->
+                        page.animate().translationX(0f).setDuration(220L)
+                            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start()
+                    }
                     navigateToTab(target)
                 } else {
-                    outgoing?.animate()?.translationX(0f)?.setDuration(190L)
-                        ?.setInterpolator(android.view.animation.DecelerateInterpolator())?.start()
-                    incoming?.animate()?.translationX(if (target > currentTab) width else -width)?.setDuration(190L)
-                        ?.setInterpolator(android.view.animation.DecelerateInterpolator())
-                        ?.withEndAction { incoming.visibility = View.GONE; incoming.translationX = 0f }?.start()
+                    outgoing?.let { page ->
+                        page.animate().translationX(0f).setDuration(190L)
+                            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                    }
+                    incoming?.let { page ->
+                        page.animate().translationX(if (target > currentTab) width else -width).setDuration(190L)
+                            .setInterpolator(android.view.animation.DecelerateInterpolator())
+                            .withEndAction { page.visibility = View.GONE; page.translationX = 0f }.start()
+                    }
                 }
                 swipeTarget = -1
             }
@@ -683,11 +691,15 @@ class MainActivity : AppCompatActivity() {
                 incoming?.visibility = View.VISIBLE
                 if (incoming?.translationX == 0f) incoming.translationX = if (index > previous) width else -width
                 incoming?.alpha = 1f
-                outgoing?.animate()?.translationX(if (index > previous) -width else width)
-                    ?.setDuration(240L)?.setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
-                    ?.withEndAction { outgoing.visibility = View.GONE; outgoing.translationX = 0f }?.start()
-                incoming?.animate()?.translationX(0f)?.setDuration(240L)
-                    ?.setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))?.start()
+                outgoing?.let { page ->
+                    page.animate().translationX(if (index > previous) -width else width)
+                        .setDuration(240L).setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+                        .withEndAction { page.visibility = View.GONE; page.translationX = 0f }.start()
+                }
+                incoming?.let { page ->
+                    page.animate().translationX(0f).setDuration(240L)
+                        .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start()
+                }
             } else {
                 home.visibility=if(index==0) View.VISIBLE else View.GONE
                 activityScroll.visibility=if(index==1) View.VISIBLE else View.GONE
