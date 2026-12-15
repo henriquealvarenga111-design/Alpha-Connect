@@ -8,6 +8,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.app.DownloadManager
+import android.net.Uri
+import android.os.Environment
 import android.content.pm.PackageManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -40,6 +43,8 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : AppCompatActivity() {
     private lateinit var btStatus: TextView
@@ -80,6 +85,30 @@ class MainActivity : AppCompatActivity() {
     private var receiverRegistered = false
     private val prefs by lazy { getSharedPreferences("fnb48", Context.MODE_PRIVATE) }
     private var bluetoothAdapter: BluetoothAdapter? = null
+    private var updateStatusView: TextView? = null
+    private var updateDownloadButton: com.google.android.material.button.MaterialButton? = null
+    private var latestUpdateUrl: String? = null
+    private var updateDownloadId: Long = -1L
+    private var updateDownloadFinished = false
+
+    private val updateDownloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (id != updateDownloadId) return
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+                if (cursor.moveToFirst() && cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL) {
+                    updateDownloadFinished = true
+                    updateStatusView?.text = "Atualização baixada. Preparando a instalação…"
+                    installDownloadedUpdate()
+                } else {
+                    updateStatusView?.text = "Não foi possível baixar a atualização. Tente novamente."
+                    showAppMessage("Falha ao baixar a atualização.", error = true)
+                }
+            }
+        }
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -151,6 +180,7 @@ class MainActivity : AppCompatActivity() {
         }
         androidx.core.content.ContextCompat.registerReceiver(this, nowPlayingReceiver, android.content.IntentFilter(NotificationReaderService.ACTION_NOW_PLAYING), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         nowPlayingReceiverRegistered = true
+        ContextCompat.registerReceiver(this, updateDownloadReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_NOT_EXPORTED)
 
         // Monta a navegação somente depois de inicializar todas as views usadas por ela.
         installTabNavigation()
@@ -437,6 +467,35 @@ class MainActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(-1,-2))
 
         heading(settingsPage, "Configurações", "Preferências do aplicativo e do leitor de notificações.")
+        section(settingsPage, "Atualizações")
+        val updateCard = com.google.android.material.card.MaterialCardView(this).apply {
+            radius = 18f; cardElevation = 0f; setCardBackgroundColor(surface); strokeWidth = 1; strokeColor = stroke
+        }
+        val updateBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)) }
+        updateBox.addView(TextView(this).apply {
+            text = "Mantenha o FN-B48 Companion atualizado"
+            textSize = 15f; setTextColor(primary); setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        updateStatusView = TextView(this).apply {
+            text = "Verifique se existe uma versão mais recente disponível."
+            textSize = 12f; setTextColor(secondary); setPadding(0, dp(6), 0, dp(12))
+        }
+        updateBox.addView(updateStatusView)
+        val updateCheckButton = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Procurar atualizações"; isAllCaps = false
+            setOnClickListener { checkForAppUpdates(this, updateStatusView!!) }
+        }
+        updateBox.addView(updateCheckButton, LinearLayout.LayoutParams(-1, -2))
+        updateDownloadButton = com.google.android.material.button.MaterialButton(this).apply {
+            text = "Baixar e instalar"; isAllCaps = false; visibility = View.GONE
+            setOnClickListener {
+                if (updateDownloadFinished) installDownloadedUpdate()
+                else latestUpdateUrl?.let { downloadAppUpdate(it) }
+            }
+        }
+        updateBox.addView(updateDownloadButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        updateCard.addView(updateBox)
+        settingsPage.addView(updateCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         section(settingsPage, "Aparência")
         fun addSwitch(title: String, desc: String, key: String, default: Boolean, themeSwitch: Boolean = false) {
             val card = com.google.android.material.card.MaterialCardView(this).apply { radius=18f; cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=1; strokeColor=stroke }
@@ -768,6 +827,77 @@ class MainActivity : AppCompatActivity() {
         applyButtonColor(buttonColor)
     }
 
+    private fun checkForAppUpdates(button: View, status: TextView) {
+        button.isEnabled = false
+        updateDownloadButton?.visibility = View.GONE
+        status.text = "Consultando a versão mais recente…"
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = URL("https://api.github.com/repos/henriquealvarenga111-design/fnb48-companion/releases/latest").openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"; connection.connectTimeout = 12000; connection.readTimeout = 12000
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("User-Agent", "FN-B48-Companion-Android")
+                val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val tag = release.optString("tag_name")
+                val buildNumber = Regex("build-(\\d+)", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+                val assets = release.optJSONArray("assets") ?: JSONArray()
+                var apkUrl: String? = null
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    if (asset.optString("name") == "FN-B48-Companion-debug.apk") { apkUrl = asset.optString("browser_download_url").takeIf { it.startsWith("https://") }; break }
+                }
+                val info = packageManager.getPackageInfo(packageName, 0)
+                val currentCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+                runOnUiThread {
+                    button.isEnabled = true
+                    if (buildNumber <= currentCode || apkUrl == null) {
+                        latestUpdateUrl = null
+                        status.text = if (apkUrl == null) "Nenhuma versão instalável foi encontrada no GitHub." else "Você já está usando a versão mais recente."
+                        updateDownloadButton?.visibility = View.GONE
+                    } else {
+                        latestUpdateUrl = apkUrl; updateDownloadFinished = false
+                        status.text = "Nova versão disponível: " + release.optString("name", tag)
+                        updateDownloadButton?.text = "Baixar e instalar atualização"
+                        updateDownloadButton?.visibility = View.VISIBLE
+                        showAppMessage("Nova atualização disponível.")
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread { button.isEnabled = true; status.text = "Não foi possível verificar. Confira sua conexão e tente novamente."; showAppMessage("Falha ao procurar atualizações.", error = true) }
+            } finally { connection?.disconnect() }
+        }.start()
+    }
+
+    private fun downloadAppUpdate(url: String) {
+        try {
+            updateStatusView?.text = "Baixando atualização…"; updateDownloadButton?.isEnabled = false
+            val request = DownloadManager.Request(Uri.parse(url)).apply {
+                setTitle("FN-B48 Companion"); setDescription("Baixando a atualização do aplicativo")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalFilesDir(this@MainActivity, Environment.DIRECTORY_DOWNLOADS, "FN-B48-Companion-update.apk")
+                setMimeType("application/vnd.android.package-archive")
+            }
+            updateDownloadId = (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+        } catch (_: Exception) { updateDownloadButton?.isEnabled = true; updateStatusView?.text = "Não foi possível iniciar o download."; showAppMessage("Falha ao iniciar o download.", error = true) }
+    }
+
+    private fun installDownloadedUpdate() {
+        if (updateDownloadId < 0L) return
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            updateStatusView?.text = "Permita que o FN-B48 Companion instale atualizações e toque em Instalar atualização novamente."
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            updateDownloadButton?.isEnabled = true; updateDownloadButton?.text = "Instalar atualização"; updateDownloadButton?.visibility = View.VISIBLE
+            return
+        }
+        val apkUri = (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).getUriForDownloadedFile(updateDownloadId)
+        if (apkUri == null) { updateStatusView?.text = "O arquivo baixado não foi encontrado. Faça o download novamente."; updateDownloadFinished = false; updateDownloadButton?.isEnabled = true; return }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW).apply { setDataAndType(apkUri, "application/vnd.android.package-archive"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) })
+            updateStatusView?.text = "Confirme a instalação na tela do Android."
+            updateDownloadButton?.isEnabled = true; updateDownloadButton?.text = "Instalação aberta"
+        } catch (_: Exception) { updateStatusView?.text = "Não foi possível abrir o instalador do Android."; updateDownloadButton?.isEnabled = true; showAppMessage("Não foi possível abrir o instalador.", error = true) }
+    }
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun accentColor(key: String): Int = when(key) {
@@ -1100,6 +1230,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         if (receiverRegistered) unregisterReceiver(btReceiver)
         if (nowPlayingReceiverRegistered) unregisterReceiver(nowPlayingReceiver)
+        try { unregisterReceiver(updateDownloadReceiver) } catch (_: IllegalArgumentException) {}
         tts?.shutdown()
         super.onDestroy()
     }
