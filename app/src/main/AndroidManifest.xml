@@ -11,7 +11,7 @@
         <service android:name=".NotificationReaderService" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>
-        <service android:name=".NotificationReaderTileService" android:label="Alpha Connect: Leitor" android:icon="@drawable/ic_launcher_art"
+        <service android:name=".NotificationReaderTileService" android:label="Alpha Conect: Leitor" android:icon="@drawable/ic_launcher_art"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
