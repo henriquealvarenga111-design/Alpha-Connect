@@ -37,6 +37,10 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 import android.graphics.drawable.GradientDrawable
 import org.json.JSONArray
 import org.json.JSONObject
@@ -90,6 +94,21 @@ class MainActivity : AppCompatActivity() {
     private var latestUpdateUrl: String? = null
     private var updateDownloadId: Long = -1L
     private var updateDownloadFinished = false
+
+    private val requestNotificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) showAppMessage("Ative as notificações do Alpha Connect para receber avisos de atualização.", error = true)
+    }
+
+    private fun scheduleUpdateChecks() {
+        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(12, TimeUnit.HOURS).build()
+        WorkManager.getInstance(applicationContext).enqueueUniquePeriodicWork(
+            "alpha_connect_update_check",
+            ExistingPeriodicWorkPolicy.KEEP,
+            request
+        )
+    }
 
     private val updateDownloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -164,7 +183,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.nowPlayingCard).setOnClickListener {
             if (!NotificationReaderService.isListenerEnabled(this)) {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                showAppMessage("Ative o acesso do Alpha Conect às notificações para identificar a mídia.", error = true)
+                showAppMessage("Ative o acesso do Alpha Connect às notificações para identificar a mídia.", error = true)
             } else {
                 refreshNowPlaying()
             }
@@ -175,6 +194,11 @@ class MainActivity : AppCompatActivity() {
 
         // Monta a navegação somente depois de inicializar todas as views usadas por ela.
         installTabNavigation()
+        scheduleUpdateChecks()
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        checkForAppUpdates(null, updateStatusView)
 
         bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
         tts = TextToSpeech(this) { status ->
@@ -200,7 +224,7 @@ class MainActivity : AppCompatActivity() {
             if (checked && !NotificationReaderService.isListenerEnabled(this)) {
                 button.isChecked = false
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                showAppMessage("Autorize o Alpha Conect em Acesso às notificações.", error = true)
+                showAppMessage("Autorize o Alpha Connect em Acesso às notificações.", error = true)
             } else {
                 prefs.edit().putBoolean("notif_reader_on", checked).apply()
                 speak(if (checked) "Leitor de notificações ativado" else "Leitor de notificações desativado")
@@ -464,7 +488,7 @@ class MainActivity : AppCompatActivity() {
         }
         val updateBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)) }
         updateBox.addView(TextView(this).apply {
-            text = "Mantenha o Alpha Conect atualizado"
+            text = "Mantenha o Alpha Connect atualizado"
             textSize = 15f; setTextColor(primary); setTypeface(null, android.graphics.Typeface.BOLD)
         })
         updateStatusView = TextView(this).apply {
@@ -812,11 +836,11 @@ class MainActivity : AppCompatActivity() {
         applyButtonColor(buttonColor)
     }
 
-    private fun checkForAppUpdates(button: View, status: TextView) {
-        button.isEnabled = false
+    private fun checkForAppUpdates(button: View?, status: TextView?) {
+        button?.isEnabled = false
         updateDownloadButton?.visibility = View.GONE
         latestUpdateUrl = null
-        status.text = "Consultando a versão mais recente…"
+        status?.text = "Consultando a versão mais recente…"
         Thread {
             var connection: HttpURLConnection? = null
             try {
@@ -825,7 +849,7 @@ class MainActivity : AppCompatActivity() {
                 connection.connectTimeout = 12000
                 connection.readTimeout = 12000
                 connection.setRequestProperty("Accept", "application/vnd.github+json")
-                connection.setRequestProperty("User-Agent", "Alpha-Conect-Android")
+                connection.setRequestProperty("User-Agent", "Alpha-Connect-Android")
                 val responseCode = connection.responseCode
                 if (responseCode !in 200..299) throw IllegalStateException("GitHub HTTP $responseCode")
                 val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
@@ -840,7 +864,7 @@ class MainActivity : AppCompatActivity() {
                 var apkUrl: String? = null
                 for (i in 0 until assets.length()) {
                     val asset = assets.optJSONObject(i) ?: continue
-                    if (asset.optString("name") == "Alpha-Conect-debug.apk") {
+                    if (asset.optString("name") == "Alpha-Connect-debug.apk") {
                         apkUrl = asset.optString("browser_download_url").takeIf { it.startsWith("https://") }
                         break
                     }
@@ -849,7 +873,7 @@ class MainActivity : AppCompatActivity() {
                 val currentCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
                 val currentName = info.versionName?.takeIf { it.isNotBlank() } ?: "desconhecida"
                 runOnUiThread {
-                    button.isEnabled = true
+                    button?.isEnabled = true
                     val versionSummary = "Versão atual: $currentName\nÚltima versão disponível: $releaseName"
                     if (apkUrl == null) {
                         latestUpdateUrl = null
@@ -888,9 +912,9 @@ class MainActivity : AppCompatActivity() {
         try {
             updateStatusView?.text = "Baixando atualização…"; updateDownloadButton?.isEnabled = false
             val request = DownloadManager.Request(Uri.parse(url)).apply {
-                setTitle("Alpha Conect"); setDescription("Baixando a atualização do aplicativo")
+                setTitle("Alpha Connect"); setDescription("Baixando a atualização do aplicativo")
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                setDestinationInExternalFilesDir(this@MainActivity, Environment.DIRECTORY_DOWNLOADS, "Alpha-Conect-update.apk")
+                setDestinationInExternalFilesDir(this@MainActivity, Environment.DIRECTORY_DOWNLOADS, "Alpha-Connect-update.apk")
                 setMimeType("application/vnd.android.package-archive")
             }
             updateDownloadId = (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
@@ -900,7 +924,7 @@ class MainActivity : AppCompatActivity() {
     private fun installDownloadedUpdate() {
         if (updateDownloadId < 0L) return
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-            updateStatusView?.text = "Permita que o Alpha Conect instale atualizações e toque em Instalar atualização novamente."
+            updateStatusView?.text = "Permita que o Alpha Connect instale atualizações e toque em Instalar atualização novamente."
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             updateDownloadButton?.isEnabled = true; updateDownloadButton?.text = "Instalar atualização"; updateDownloadButton?.visibility = View.VISIBLE
             return
