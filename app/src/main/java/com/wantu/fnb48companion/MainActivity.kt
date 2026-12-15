@@ -112,7 +112,7 @@ class MainActivity : AppCompatActivity() {
     private val lyricsTicker = object : Runnable {
         override fun run() {
             updateSynchronizedLyrics()
-            if (lyricsVisible && !isFinishing) lyricsHandler.postDelayed(this, 180L)
+            if (lyricsVisible && !isFinishing) lyricsHandler.postDelayed(this, 32L)
         }
     }
 
@@ -894,7 +894,7 @@ class MainActivity : AppCompatActivity() {
                 connection.connectTimeout = 15000
                 connection.readTimeout = 15000
                 connection.setRequestProperty("Accept", "application/vnd.github+json")
-                connection.setRequestProperty("User-Agent", "Alpha-Conect-Android")
+                connection.setRequestProperty("User-Agent", "Alpha-Connect-Android")
                 if (connection.responseCode !in 200..299) throw IllegalStateException("GitHub HTTP " + connection.responseCode)
                 val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                 val tag = release.optString("tag_name")
@@ -1320,7 +1320,7 @@ class MainActivity : AppCompatActivity() {
                 connection.requestMethod = "GET"
                 connection.connectTimeout = 10000
                 connection.readTimeout = 10000
-                connection.setRequestProperty("User-Agent", "AlphaConect/1.02 (Android)")
+                connection.setRequestProperty("User-Agent", "AlphaConnect/1.03 (Android)")
                 if (connection.responseCode !in 200..299) throw IllegalStateException("Lyrics request failed")
                 val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                 val parsed = parseSyncedLyrics(json.optString("syncedLyrics"))
@@ -1424,37 +1424,44 @@ class MainActivity : AppCompatActivity() {
         val activeFillColor = android.graphics.Color.WHITE
 
         lyricViews.forEachIndexed { i, view ->
-            if (i == index) {
-                val startMs = lyricLines[i].first
-                val nextMs = lyricLines.getOrNull(i + 1)?.first
-                val lineDuration = ((nextMs ?: (startMs + 3500L)) - startMs).coerceAtLeast(700L)
-                val progress = ((position - startMs).toFloat() / lineDuration.toFloat()).coerceIn(0f, 1f)
-                val line = lyricLines[i].second
-                val filledChars = (line.length * progress).toInt().coerceIn(0, line.length)
-                val styled = android.text.SpannableString(line)
-                if (filledChars > 0) {
-                    styled.setSpan(
-                        android.text.style.ForegroundColorSpan(activeFillColor),
-                        0, filledChars,
-                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            view.animate().cancel()
+            view.paint.shader = null
+            when {
+                i == index -> {
+                    val startMs = lyricLines[i].first
+                    val nextMs = lyricLines.getOrNull(i + 1)?.first
+                    val lineDuration = ((nextMs ?: (startMs + 3500L)) - startMs).coerceAtLeast(700L)
+                    val progress = ((position - startMs).toFloat() / lineDuration.toFloat()).coerceIn(0f, 1f)
+                    val lineWidth = view.paint.measureText(lyricLines[i].second).coerceAtLeast(1f)
+                    val startX = ((view.width - lineWidth) / 2f).coerceAtLeast(0f)
+                    val endX = startX + lineWidth
+                    val feather = (lineWidth * 0.055f).coerceAtLeast(dp(5).toFloat())
+                    val edge = (startX + lineWidth * progress).coerceIn(startX, endX)
+                    val left = ((edge - feather) / view.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    val right = ((edge + feather) / view.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    val colors = intArrayOf(dimColor, activeBaseColor, activeFillColor, activeFillColor)
+                    val stops = floatArrayOf(0f, left, right.coerceAtLeast(left + 0.001f).coerceAtMost(1f), 1f)
+                    view.paint.shader = android.graphics.LinearGradient(
+                        0f, 0f, view.width.toFloat().coerceAtLeast(1f), 0f,
+                        colors, stops, android.graphics.Shader.TileMode.CLAMP
                     )
+                    view.setTextColor(activeFillColor)
+                    view.alpha = 1f
+                    if (previousIndex != index) {
+                        view.scaleX = 0.99f
+                        view.scaleY = 0.99f
+                        view.animate().scaleX(1.02f).scaleY(1.02f).setDuration(420L).start()
+                    }
+                    view.invalidate()
                 }
-                view.text = styled
-                view.setTextColor(activeBaseColor)
-                view.alpha = 1f
-                if (previousIndex != index) {
-                    view.animate().cancel()
-                    view.scaleX = 0.98f
-                    view.scaleY = 0.98f
-                    view.animate().scaleX(1.035f).scaleY(1.035f).setDuration(300L).start()
+                i < index -> {
+                    view.setTextColor(dimColor)
+                    view.alpha = 0.62f
                 }
-            } else {
-                view.text = lyricLines[i].second
-                view.setTextColor(dimColor)
-                view.alpha = if (i < index) 0.58f else 0.34f
-                view.animate().cancel()
-                view.scaleX = 1f
-                view.scaleY = 1f
+                else -> {
+                    view.setTextColor(dimColor)
+                    view.alpha = 0.34f
+                }
             }
         }
 
@@ -1464,7 +1471,6 @@ class MainActivity : AppCompatActivity() {
             lyricsScroll.smoothScrollTo(0, targetY)
         }
     }
-
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("ui_selected_tab", activeTabIndex)
         outState.putInt("ui_activity_scroll_y", activityScrollView?.scrollY ?: 0)
