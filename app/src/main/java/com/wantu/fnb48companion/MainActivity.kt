@@ -143,15 +143,6 @@ class MainActivity : AppCompatActivity() {
         AppCompatDelegate.setDefaultNightMode(if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        if (prefs.getBoolean("theme_transition_pending", false)) {
-            prefs.edit().remove("theme_transition_pending").apply()
-            val content = findViewById<FrameLayout>(android.R.id.content)
-            content.alpha = 0f
-            content.post {
-                content.animate().alpha(1f).setDuration(280L)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-            }
-        }
         btStatus = findViewById(R.id.btStatus)
         lastSeenText = findViewById(R.id.lastSeenText)
         connectionDetails = findViewById(R.id.connectionDetails)
@@ -507,17 +498,11 @@ class MainActivity : AppCompatActivity() {
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
                     if (themeSwitch) {
-                        // Fade the current screen out, recreate with the new palette, then fade in.
-                        prefs.edit().putBoolean("theme_transition_pending", true).apply()
-                        val content = findViewById<FrameLayout>(android.R.id.content)
-                        content.animate().cancel()
-                        content.animate().alpha(0f).setDuration(150L)
-                            .setInterpolator(android.view.animation.AccelerateInterpolator())
-                            .withEndAction {
-                                AppCompatDelegate.setDefaultNightMode(
-                                    if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-                                )
-                            }.start()
+                        // Let AppCompat perform its normal, lifecycle-safe recreation.
+                        val targetMode = if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+                        if (AppCompatDelegate.getDefaultNightMode() != targetMode) {
+                            AppCompatDelegate.setDefaultNightMode(targetMode)
+                        }
                     }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
                         button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
@@ -830,42 +815,72 @@ class MainActivity : AppCompatActivity() {
     private fun checkForAppUpdates(button: View, status: TextView) {
         button.isEnabled = false
         updateDownloadButton?.visibility = View.GONE
+        latestUpdateUrl = null
         status.text = "Consultando a versão mais recente…"
         Thread {
             var connection: HttpURLConnection? = null
             try {
                 connection = URL("https://api.github.com/repos/henriquealvarenga111-design/fnb48-companion/releases/latest").openConnection() as HttpURLConnection
-                connection.requestMethod = "GET"; connection.connectTimeout = 12000; connection.readTimeout = 12000
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 12000
+                connection.readTimeout = 12000
                 connection.setRequestProperty("Accept", "application/vnd.github+json")
                 connection.setRequestProperty("User-Agent", "FN-B48-Companion-Android")
+                val responseCode = connection.responseCode
+                if (responseCode !in 200..299) throw IllegalStateException("GitHub HTTP $responseCode")
                 val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                 val tag = release.optString("tag_name")
-                val buildNumber = Regex("build-(\\d+)", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+                // Internal build tag is monotonic and is compared to Android versionCode,
+                // never to the human-readable versionName (for example, 1.00).
+                val latestBuildCode = Regex("build-(\\d+)", RegexOption.IGNORE_CASE)
+                    .find(tag)?.groupValues?.getOrNull(1)?.toLongOrNull()
+                    ?: release.optLong("target_commitish_version_code", -1L)
+                val releaseName = release.optString("name").ifBlank { tag }
                 val assets = release.optJSONArray("assets") ?: JSONArray()
                 var apkUrl: String? = null
                 for (i in 0 until assets.length()) {
                     val asset = assets.optJSONObject(i) ?: continue
-                    if (asset.optString("name") == "FN-B48-Companion-debug.apk") { apkUrl = asset.optString("browser_download_url").takeIf { it.startsWith("https://") }; break }
+                    if (asset.optString("name") == "FN-B48-Companion-debug.apk") {
+                        apkUrl = asset.optString("browser_download_url").takeIf { it.startsWith("https://") }
+                        break
+                    }
                 }
                 val info = packageManager.getPackageInfo(packageName, 0)
                 val currentCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+                val currentName = info.versionName?.takeIf { it.isNotBlank() } ?: "desconhecida"
                 runOnUiThread {
                     button.isEnabled = true
-                    if (buildNumber <= currentCode || apkUrl == null) {
+                    val versionSummary = "Versão atual: $currentName\\nÚltima versão disponível: $releaseName"
+                    if (apkUrl == null) {
                         latestUpdateUrl = null
-                        status.text = if (apkUrl == null) "Nenhuma versão instalável foi encontrada no GitHub." else "Você já está usando a versão mais recente."
+                        status.text = "$versionSummary\\nNão foi encontrado um APK instalável nesta publicação."
+                        updateDownloadButton?.visibility = View.GONE
+                    } else if (latestBuildCode < 0L) {
+                        latestUpdateUrl = null
+                        status.text = "$versionSummary\\nNão foi possível identificar o número interno desta publicação."
+                        updateDownloadButton?.visibility = View.GONE
+                    } else if (latestBuildCode <= currentCode) {
+                        latestUpdateUrl = null
+                        status.text = "$versionSummary\\nVocê já está usando a versão mais recente."
                         updateDownloadButton?.visibility = View.GONE
                     } else {
-                        latestUpdateUrl = apkUrl; updateDownloadFinished = false
-                        status.text = "Nova versão disponível: " + release.optString("name", tag)
+                        latestUpdateUrl = apkUrl
+                        updateDownloadFinished = false
+                        status.text = "$versionSummary\\nUma atualização está disponível."
                         updateDownloadButton?.text = "Baixar e instalar atualização"
                         updateDownloadButton?.visibility = View.VISIBLE
                         showAppMessage("Nova atualização disponível.")
                     }
                 }
             } catch (_: Exception) {
-                runOnUiThread { button.isEnabled = true; status.text = "Não foi possível verificar. Confira sua conexão e tente novamente."; showAppMessage("Falha ao procurar atualizações.", error = true) }
-            } finally { connection?.disconnect() }
+                runOnUiThread {
+                    button.isEnabled = true
+                    status.text = "Não foi possível verificar atualizações. Confira sua conexão e tente novamente."
+                    showAppMessage("Falha ao procurar atualizações.", error = true)
+                }
+            } finally {
+                connection?.disconnect()
+            }
         }.start()
     }
 
