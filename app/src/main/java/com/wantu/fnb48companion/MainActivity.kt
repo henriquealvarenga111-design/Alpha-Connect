@@ -322,6 +322,55 @@ class MainActivity : AppCompatActivity() {
         refreshDashboard()
         registerBluetoothReceiver()
         checkPermissions()
+        installButtonAnimations()
+    }
+
+    // Applies the same tactile press animation to every button/control, including
+    // buttons created dynamically by the tab and settings builders.
+    private fun installButtonAnimations() {
+        val root = window.decorView
+        fun attach(view: View) {
+            val isButton = view is Button ||
+                view is ImageButton ||
+                view is com.google.android.material.button.MaterialButton ||
+                view is CompoundButton ||
+                (view is TextView && view.isClickable && view !is android.widget.EditText)
+            if (isButton && view.id != R.id.btnPrevious &&
+                view.id != R.id.btnPlayPause && view.id != R.id.btnNext &&
+                view.getTag(R.id.alpha_button_animation_installed) != true) {
+                view.setTag(R.id.alpha_button_animation_installed, true)
+                view.setOnTouchListener { target, event ->
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN) animateButtonTap(target)
+                    false
+                }
+            }
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) attach(view.getChildAt(i))
+            }
+        }
+        attach(root)
+        root.viewTreeObserver.addOnGlobalLayoutListener {
+            if (!isFinishing) attach(root)
+        }
+    }
+
+    private fun animateButtonTap(view: View) {
+        view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+        view.animate().cancel()
+        view.scaleX = 1f
+        view.scaleY = 1f
+        view.animate()
+            .scaleX(0.92f).scaleY(0.92f)
+            .setDuration(85L)
+            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0.2f, 1f))
+            .withEndAction {
+                view.animate()
+                    .scaleX(1f).scaleY(1f)
+                    .setDuration(220L)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(1.25f))
+                    .start()
+            }
+            .start()
     }
 
     private fun installTabNavigation(savedInstanceState: Bundle?) {
@@ -614,6 +663,8 @@ class MainActivity : AppCompatActivity() {
                                         .setInterpolator(android.view.animation.OvershootInterpolator(1.25f))
                                         .withEndAction {
                                             AppCompatDelegate.setDefaultNightMode(targetMode)
+                                            // Crossfade the outgoing and recreated Activity for a smooth theme change.
+                                            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
                                         }
                                         .start()
                                 }
@@ -1288,17 +1339,8 @@ class MainActivity : AppCompatActivity() {
         }, 2600L)
     }
 
-    // Feedback tátil e animação curta para os controles de mídia.
-    private fun animatePlayerTap(view: View) {
-        view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
-        view.animate().cancel()
-        view.animate().scaleX(0.88f).scaleY(0.88f).setDuration(85L)
-            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0.2f, 1f))
-            .withEndAction {
-                view.animate().scaleX(1f).scaleY(1f).setDuration(260L)
-                    .setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
-            }.start()
-    }
+    // Player controls use the same press feedback as every other button.
+    private fun animatePlayerTap(view: View) = animateButtonTap(view)
 
     private fun updatePlayPauseIcon(playing: Boolean) {
         if (!::btnPlayPause.isInitialized) return
