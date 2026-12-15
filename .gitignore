@@ -1,5 +1,8 @@
 # Android SDK path is machine-specific
 local.properties
+android-sdk/
+jdk/
+jdk*/
 
 # Gradle
 .gradle/
@@ -11,16 +14,8 @@ gradle-app.setting
 .idea/
 *.iml
 
-# Local build outputs
+# Local build outputs and signing material
 *.apk
 *.aab
 *.jks
 *.keystore
-local.properties
-android-sdk/
-jdk/
-jdk*/
-.gradle/
-**/build/
-*.apk
-*.aab
