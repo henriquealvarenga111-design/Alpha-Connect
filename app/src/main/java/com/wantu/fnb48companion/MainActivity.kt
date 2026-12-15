@@ -74,6 +74,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var nowPlayingArt: ImageView
     private lateinit var nowPlayingTitle: TextView
     private lateinit var nowPlayingArtist: TextView
+    private lateinit var mediaProgress: SeekBar
+    private lateinit var mediaElapsed: TextView
+    private lateinit var mediaDuration: TextView
+    private var isTrackingMediaProgress = false
+    private val mediaProgressHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val mediaProgressTicker = object : Runnable {
+        override fun run() {
+            updateMediaProgress()
+            if (!isFinishing) mediaProgressHandler.postDelayed(this, 500L)
+        }
+    }
     private var notificationAccessAction: View? = null
     private var nowPlayingReceiverRegistered = false
     private val nowPlayingReceiver = object : BroadcastReceiver() {
@@ -244,6 +255,23 @@ class MainActivity : AppCompatActivity() {
         nowPlayingArt = findViewById(R.id.nowPlayingArt)
         nowPlayingTitle = findViewById(R.id.nowPlayingTitle)
         nowPlayingArtist = findViewById(R.id.nowPlayingArtist)
+        mediaProgress = findViewById(R.id.mediaProgress)
+        mediaElapsed = findViewById(R.id.mediaElapsed)
+        mediaDuration = findViewById(R.id.mediaDuration)
+        mediaProgress.max = 1000
+        mediaProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {}
+            override fun onStartTrackingTouch(bar: SeekBar?) { isTrackingMediaProgress = true }
+            override fun onStopTrackingTouch(bar: SeekBar?) {
+                isTrackingMediaProgress = false
+                val controller = activeMediaController()
+                val duration = controller?.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+                if (duration > 0L && bar != null) {
+                    controller?.transportControls?.seekTo((duration * bar.progress / 1000L).coerceIn(0L, duration))
+                    updateMediaProgress()
+                }
+            }
+        })
         lyricsButton = findViewById(R.id.lyricsButton)
         lyricsScroll = findViewById(R.id.lyricsScroll)
         lyricsContainer = findViewById(R.id.lyricsContainer)
@@ -1424,6 +1452,29 @@ class MainActivity : AppCompatActivity() {
         btnPlayPause.contentDescription = if (playing) "Pausar" else "Reproduzir"
     }
 
+    private fun formatMediaTime(milliseconds: Long): String {
+        val seconds = milliseconds.coerceAtLeast(0L) / 1000L
+        return String.format(Locale.getDefault(), "%d:%02d", seconds / 60L, seconds % 60L)
+    }
+
+    private fun updateMediaProgress() {
+        if (!::mediaProgress.isInitialized) return
+        val controller = activeMediaController()
+        val duration = controller?.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        val state = controller?.playbackState
+        var position = state?.position?.coerceAtLeast(0L) ?: 0L
+        if (state != null && isPlaybackActive(state.state) && state.lastPositionUpdateTime > 0L) {
+            position += ((android.os.SystemClock.elapsedRealtime() - state.lastPositionUpdateTime) * state.playbackSpeed).toLong().coerceAtLeast(0L)
+        }
+        position = if (duration > 0L) position.coerceIn(0L, duration) else 0L
+        mediaElapsed.text = formatMediaTime(position)
+        mediaDuration.text = formatMediaTime(duration)
+        mediaProgress.isEnabled = duration > 0L && controller != null && state?.actions?.and(android.media.session.PlaybackState.ACTION_SEEK_TO) != 0L
+        if (!isTrackingMediaProgress) {
+            mediaProgress.progress = if (duration > 0L) ((position * 1000L) / duration).toInt() else 0
+        }
+    }
+
     private fun refreshNowPlaying(updatePlaybackIcon: Boolean = true) {
         if (!NotificationReaderService.isListenerEnabled(this)) {
             nowPlayingTitle.text = "Ative o acesso às notificações para ver a mídia"
@@ -1445,6 +1496,7 @@ class MainActivity : AppCompatActivity() {
                 ?: metadata?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
             if(art!=null) nowPlayingArt.setImageBitmap(art) else nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
             if (updatePlaybackIcon) updatePlayPauseIcon(isPlaybackActive(controller?.playbackState?.state))
+            updateMediaProgress()
             if (lyricsVisible && title.isNotBlank() && artist.isNotBlank()) {
                 loadLyrics(title, artist, metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
             }
@@ -1661,9 +1713,17 @@ class MainActivity : AppCompatActivity() {
         if (::btStatus.isInitialized) checkConnectedDevices()
         refreshDashboard()
         refreshNowPlaying()
+        mediaProgressHandler.removeCallbacks(mediaProgressTicker)
+        mediaProgressHandler.post(mediaProgressTicker)
+    }
+
+    override fun onPause() {
+        mediaProgressHandler.removeCallbacks(mediaProgressTicker)
+        super.onPause()
     }
 
     override fun onDestroy() {
+        mediaProgressHandler.removeCallbacks(mediaProgressTicker)
         lyricsHandler.removeCallbacks(lyricsTicker)
         lyricsRequestToken++
         if (receiverRegistered) unregisterReceiver(btReceiver)
