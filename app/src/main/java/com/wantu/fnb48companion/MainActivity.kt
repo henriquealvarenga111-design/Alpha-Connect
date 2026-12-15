@@ -563,10 +563,20 @@ class MainActivity : AppCompatActivity() {
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
                     if (themeSwitch) {
-                        // Let AppCompat perform its normal, lifecycle-safe recreation.
                         val targetMode = if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
                         if (AppCompatDelegate.getDefaultNightMode() != targetMode) {
-                            AppCompatDelegate.setDefaultNightMode(targetMode)
+                            // Fade the current screen out before AppCompat recreates it.
+                            // This avoids an abrupt flash while the themed views are rebuilt.
+                            window.decorView.animate().cancel()
+                            window.decorView.animate()
+                                .alpha(0f)
+                                .setDuration(150L)
+                                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                                .withEndAction {
+                                    AppCompatDelegate.setDefaultNightMode(targetMode)
+                                    overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+                                }
+                                .start()
                         }
                     }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
@@ -1419,13 +1429,15 @@ class MainActivity : AppCompatActivity() {
 
         val previousIndex = activeLyricIndex
         activeLyricIndex = index
-        val dimColor = android.graphics.Color.rgb(126, 132, 142)
-        val activeBaseColor = android.graphics.Color.rgb(105, 110, 120)
-        val activeFillColor = android.graphics.Color.WHITE
+        val darkMode = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        // The sung portion must always have strong contrast: white on dark surfaces,
+        // near-black on light surfaces. The unsung portion remains softly muted.
+        val activeFillColor = if (darkMode) android.graphics.Color.WHITE else android.graphics.Color.rgb(23, 33, 43)
+        val dimColor = if (darkMode) android.graphics.Color.rgb(126, 132, 142) else android.graphics.Color.rgb(164, 171, 180)
+        val activeBaseColor = if (darkMode) android.graphics.Color.rgb(105, 110, 120) else android.graphics.Color.rgb(190, 196, 204)
 
         lyricViews.forEachIndexed { i, view ->
-            view.animate().cancel()
-            view.paint.shader = null
+            if (i != index && i != previousIndex) view.paint.shader = null
             when {
                 i == index -> {
                     val startMs = lyricLines[i].first
@@ -1439,7 +1451,8 @@ class MainActivity : AppCompatActivity() {
                     val edge = (startX + lineWidth * progress).coerceIn(startX, endX)
                     val left = ((edge - feather) / view.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                     val right = ((edge + feather) / view.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    val colors = intArrayOf(dimColor, activeBaseColor, activeFillColor, activeFillColor)
+                    // Filled text advances from left to right, with a soft feathered edge.
+                    val colors = intArrayOf(activeFillColor, activeFillColor, activeBaseColor, dimColor)
                     val stops = floatArrayOf(0f, left, right.coerceAtLeast(left + 0.001f).coerceAtMost(1f), 1f)
                     view.paint.shader = android.graphics.LinearGradient(
                         0f, 0f, view.width.toFloat().coerceAtLeast(1f), 0f,
@@ -1455,10 +1468,12 @@ class MainActivity : AppCompatActivity() {
                     view.invalidate()
                 }
                 i < index -> {
+                    view.paint.shader = null
                     view.setTextColor(dimColor)
                     view.alpha = 0.62f
                 }
                 else -> {
+                    view.paint.shader = null
                     view.setTextColor(dimColor)
                     view.alpha = 0.34f
                 }
