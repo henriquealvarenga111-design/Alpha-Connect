@@ -11,8 +11,8 @@ android {
         applicationId = "com.wantu.fnb48companion"
         minSdk = 28
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = providers.gradleProperty("VERSION_CODE").orElse("2").get().toInt()
+        versionName = providers.gradleProperty("VERSION_NAME").orElse("1.00").get()
     }
 
 
