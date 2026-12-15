@@ -954,6 +954,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Feedback tátil e animação curta para os controles de mídia.
     private fun animatePlayerTap(view: View) {
         view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
         view.animate().cancel()
