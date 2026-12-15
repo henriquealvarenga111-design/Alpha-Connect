@@ -1,4 +1,4 @@
-# Guia Rápido - Instalar FN-B48 Companion no seu Galaxy A57
+# Guia Rápido - Instalar Alpha Conect no seu Galaxy A57
 
 ## Se você NÃO tem Android Studio instalado
 
@@ -40,12 +40,12 @@ Pressione `y` e Enter.
    - Vá para "Downloads"
    - Toque no arquivo `app-debug.apk`
    - Na tela seguinte, toque "Instalar"
-   - Acesse "Configurações → Apps → FN-B48 Companion → Notificações" e habilite "Mostrar na tela de bloqueio"
+   - Acesse "Configurações → Apps → Alpha Conect → Notificações" e habilite "Mostrar na tela de bloqueio"
 
 ## Testar as funções
 
 1. Conecte o FN-B48 via Bluetooth (Configurações → Bluetooth)
-2. Abra o app "FN-B48 Companion"
+2. Abra o app "Alpha Conect"
 3. Pressione "Falar bateria" → deve ouvir "Bateria em 85 por cento"
 4. Ative "Transparência" → som ambiente ao fundo
 5. Toque em alto-falante → alarme 2200 Hz
