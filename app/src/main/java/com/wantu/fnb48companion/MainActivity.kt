@@ -154,13 +154,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnPrevious.setOnClickListener { sendMediaCommand("previous") }
+        btnPrevious.setOnClickListener { animatePlayerTap(btnPrevious); sendMediaCommand("previous") }
         btnPlayPause.setOnClickListener {
+            animatePlayerTap(btnPlayPause)
             val controller = activeMediaController()
             val playing = isPlaybackActive(controller?.playbackState?.state)
             sendMediaCommand(if (playing) "pause" else "play")
         }
-        btnNext.setOnClickListener { sendMediaCommand("next") }
+        btnNext.setOnClickListener { animatePlayerTap(btnNext); sendMediaCommand("next") }
         btnDiagnostics.setOnClickListener { runDiagnostics() }
 
         toggleNotifReader.isChecked = prefs.getBoolean("notif_reader_on", false) &&
@@ -236,17 +237,45 @@ class MainActivity : AppCompatActivity() {
         var swipeStartY = 0f
         var swipeTarget = -1
         val pages = object : FrameLayout(this) {
+            private fun applySwipeBlur(view: View?, distance: Float) {
+                if (Build.VERSION.SDK_INT >= 31 && view != null) {
+                    val radius = (kotlin.math.abs(distance) / width.coerceAtLeast(1) * 2.2f).coerceIn(0f, 1.8f)
+                    view.setRenderEffect(if (radius > 0.15f)
+                        android.graphics.RenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP)
+                    else null)
+                }
+            }
+
+            private fun clearSwipeBlur(view: View?) {
+                if (Build.VERSION.SDK_INT >= 31) view?.setRenderEffect(null)
+            }
+
             private fun preview(dx: Float) {
                 val direction = if (dx < 0) 1 else -1
                 val target = (currentTab + direction).coerceIn(0, 2)
+                val current = getChildAt(currentTab)
+                val width = this.width.toFloat().coerceAtLeast(1f)
                 if (target == currentTab) {
-                    getChildAt(currentTab)?.translationX = dx * 0.18f
+                    if (swipeTarget >= 0) {
+                        val oldTarget = getChildAt(swipeTarget)
+                        oldTarget?.animate()?.cancel()
+                        oldTarget?.visibility = View.GONE
+                        oldTarget?.translationX = 0f
+                        clearSwipeBlur(oldTarget)
+                        swipeTarget = -1
+                    }
+                    // Elastic edge resistance: the page follows the finger, then springs back.
+                    val resisted = kotlin.math.sign(dx) * (kotlin.math.abs(dx) * 0.22f).coerceAtMost(dp(54).toFloat())
+                    current?.translationX = resisted
+                    applySwipeBlur(current, resisted)
                     return
                 }
                 if (swipeTarget != target) {
                     if (swipeTarget >= 0) {
-                        getChildAt(swipeTarget)?.visibility = View.GONE
-                        getChildAt(swipeTarget)?.translationX = 0f
+                        val oldTarget = getChildAt(swipeTarget)
+                        oldTarget?.visibility = View.GONE
+                        oldTarget?.translationX = 0f
+                        clearSwipeBlur(oldTarget)
                     }
                     swipeTarget = target
                     getChildAt(target)?.apply {
@@ -255,37 +284,47 @@ class MainActivity : AppCompatActivity() {
                         alpha = 1f
                     }
                 }
-                val width = this.width.toFloat().coerceAtLeast(1f)
-                getChildAt(currentTab)?.translationX = dx
-                getChildAt(target)?.translationX = (if (direction > 0) width else -width) + dx
+                current?.translationX = dx
+                val incoming = getChildAt(target)
+                incoming?.translationX = (if (direction > 0) width else -width) + dx
+                applySwipeBlur(current, dx)
+                applySwipeBlur(incoming, dx)
             }
 
             private fun settleSwipe(commit: Boolean) {
                 val width = this.width.toFloat().coerceAtLeast(1f)
                 val target = swipeTarget
-                if (target < 0) return
                 val outgoing = getChildAt(currentTab)
+                if (target < 0) {
+                    outgoing?.animate()?.cancel()
+                    outgoing?.animate()?.translationX(0f)?.setDuration(260L)
+                        ?.setInterpolator(android.view.animation.OvershootInterpolator(0.72f))
+                        ?.withEndAction { clearSwipeBlur(outgoing) }?.start()
+                    return
+                }
                 val incoming = getChildAt(target)
                 if (commit) {
                     outgoing?.let { page ->
                         page.animate().translationX(if (target > currentTab) -width else width)
-                            .setDuration(220L).setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
-                            .withEndAction { page.visibility = View.GONE; page.translationX = 0f }.start()
+                            .setDuration(250L).setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+                            .withEndAction { page.visibility = View.GONE; page.translationX = 0f; clearSwipeBlur(page) }.start()
                     }
                     incoming?.let { page ->
-                        page.animate().translationX(0f).setDuration(220L)
-                            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start()
+                        page.animate().translationX(0f).setDuration(250L)
+                            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+                            .withEndAction { clearSwipeBlur(page) }.start()
                     }
                     navigateToTab(target)
                 } else {
                     outgoing?.let { page ->
-                        page.animate().translationX(0f).setDuration(190L)
-                            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                        page.animate().translationX(0f).setDuration(220L)
+                            .setInterpolator(android.view.animation.OvershootInterpolator(0.65f))
+                            .withEndAction { clearSwipeBlur(page) }.start()
                     }
                     incoming?.let { page ->
-                        page.animate().translationX(if (target > currentTab) width else -width).setDuration(190L)
+                        page.animate().translationX(if (target > currentTab) width else -width).setDuration(210L)
                             .setInterpolator(android.view.animation.DecelerateInterpolator())
-                            .withEndAction { page.visibility = View.GONE; page.translationX = 0f }.start()
+                            .withEndAction { page.visibility = View.GONE; page.translationX = 0f; clearSwipeBlur(page) }.start()
                     }
                 }
                 swipeTarget = -1
@@ -922,9 +961,29 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun animatePlayerTap(view: View) {
+        view.animate().cancel()
+        view.animate().scaleX(0.88f).scaleY(0.88f).setDuration(85L)
+            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0.2f, 1f))
+            .withEndAction {
+                view.animate().scaleX(1f).scaleY(1f).setDuration(260L)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
+            }.start()
+    }
+
     private fun updatePlayPauseIcon(playing: Boolean) {
         if (!::btnPlayPause.isInitialized) return
-        btnPlayPause.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+        val icon = if (playing) R.drawable.ic_pause else R.drawable.ic_play
+        if (btnPlayPause.tag != icon) {
+            btnPlayPause.animate().cancel()
+            btnPlayPause.animate().alpha(0f).scaleX(0.72f).scaleY(0.72f).rotation(-12f)
+                .setDuration(95L).withEndAction {
+                    btnPlayPause.setImageResource(icon)
+                    btnPlayPause.tag = icon
+                    btnPlayPause.animate().alpha(1f).scaleX(1f).scaleY(1f).rotation(0f)
+                        .setDuration(230L).setInterpolator(android.view.animation.OvershootInterpolator(1.5f)).start()
+                }.start()
+        }
         btnPlayPause.contentDescription = if (playing) "Pausar" else "Reproduzir"
     }
 
