@@ -67,6 +67,13 @@ jobs:
           base64 --decode app/debug.keystore.b64 > app/debug.keystore
           test -s app/debug.keystore
 
+      - name: Prepare SF Pro Display font resource
+        shell: bash
+        run: |
+          mkdir -p app/src/main/res/font
+          gzip -dc app/src/main/res/raw/sf_pro_display_black.gz > app/src/main/res/font/sf_pro_display_black.ttf
+          test -s app/src/main/res/font/sf_pro_display_black.ttf
+
       - name: Build APK
         shell: bash
         run: |
@@ -79,7 +86,7 @@ jobs:
               ;;
           esac
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle "$GRADLE_TASK" --no-daemon -PVERSION_CODE=${{ github.run_number }} -PVERSION_NAME=1.06
+          gradle "$GRADLE_TASK" --no-daemon -PVERSION_CODE=${{ github.run_number }} -PVERSION_NAME=1.07
 
       - name: Verify APK output
         shell: bash
@@ -109,7 +116,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Alpha Connect 1.06
+          name: Alpha Connect 1.07
           body: "Atualização automática do Alpha Connect."
           make_latest: true
           files: app/build/outputs/apk/debug/*.apk
