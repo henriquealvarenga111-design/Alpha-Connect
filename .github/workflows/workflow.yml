@@ -75,7 +75,7 @@ jobs:
               ;;
           esac
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle "$GRADLE_TASK" --no-daemon
+          gradle "$GRADLE_TASK" --no-daemon -PVERSION_CODE=${{ github.run_number }} -PVERSION_NAME=1.${{ github.run_number }}
 
       - name: Verify APK output
         shell: bash
@@ -94,3 +94,13 @@ jobs:
           path: app/build/outputs/apk/${{ env.BUILD_VARIANT }}/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish latest debug APK release
+        if: env.BUILD_VARIANT == 'debug'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: FN-B48 Companion 1.${{ github.run_number }}
+          body: "Atualização automática do FN-B48 Companion."
+          make_latest: true
+          files: app/build/outputs/apk/debug/*.apk
