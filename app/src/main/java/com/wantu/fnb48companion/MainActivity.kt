@@ -114,6 +114,7 @@ class MainActivity : AppCompatActivity() {
     private var lyricLines: List<Pair<Long, String>> = emptyList()
     private val lyricViews = mutableListOf<TextView>()
     private var activeLyricIndex = -1
+    private var lyricsAutoFollowPausedUntil = 0L
     private val lyricsTicker = object : Runnable {
         override fun run() {
             updateSynchronizedLyrics()
@@ -236,6 +237,18 @@ class MainActivity : AppCompatActivity() {
         lyricsButton = findViewById(R.id.lyricsButton)
         lyricsScroll = findViewById(R.id.lyricsScroll)
         lyricsContainer = findViewById(R.id.lyricsContainer)
+        // Keep manual touch scrolling available without the playback ticker fighting it.
+        lyricsScroll.isVerticalScrollBarEnabled = false
+        lyricsScroll.isHorizontalScrollBarEnabled = false
+        lyricsScroll.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                    lyricsAutoFollowPausedUntil = android.os.SystemClock.uptimeMillis() + 8_000L
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    lyricsAutoFollowPausedUntil = android.os.SystemClock.uptimeMillis() + 8_000L
+            }
+            false
+        }
         lyricsButton.setOnClickListener {
             lyricsVisible = !lyricsVisible
             lyricsScroll.visibility = if (lyricsVisible) View.VISIBLE else View.GONE
@@ -1565,7 +1578,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        if (index >= 0 && previousIndex != index) {
+        if (index >= 0 && previousIndex != index &&
+            android.os.SystemClock.uptimeMillis() >= lyricsAutoFollowPausedUntil) {
             val activeView = lyricViews[index]
             val targetY = (activeView.top - (lyricsScroll.height - activeView.height) / 2).coerceAtLeast(0)
             lyricsScroll.smoothScrollTo(0, targetY)
