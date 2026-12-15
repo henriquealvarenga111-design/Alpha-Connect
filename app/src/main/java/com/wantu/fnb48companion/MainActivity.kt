@@ -597,10 +597,27 @@ class MainActivity : AppCompatActivity() {
                     if (themeSwitch) {
                         val targetMode = if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
                         if (AppCompatDelegate.getDefaultNightMode() != targetMode) {
-                            // Let AppCompat recreate the Activity normally. A manual alpha
-                            // animation here can leave the window/content transparent or
-                            // interrupt view restoration during a DayNight configuration change.
-                            AppCompatDelegate.setDefaultNightMode(targetMode)
+                            // Give the theme switch the same short tactile press feedback
+                            // as the other interactive controls before AppCompat recreates the Activity.
+                            button.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                            button.animate().cancel()
+                            button.scaleX = 1f
+                            button.scaleY = 1f
+                            button.animate()
+                                .scaleX(0.92f).scaleY(0.92f)
+                                .setDuration(85L)
+                                .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0.2f, 1f))
+                                .withEndAction {
+                                    button.animate()
+                                        .scaleX(1f).scaleY(1f)
+                                        .setDuration(220L)
+                                        .setInterpolator(android.view.animation.OvershootInterpolator(1.25f))
+                                        .withEndAction {
+                                            AppCompatDelegate.setDefaultNightMode(targetMode)
+                                        }
+                                        .start()
+                                }
+                                .start()
                         }
                     }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
@@ -1461,7 +1478,9 @@ class MainActivity : AppCompatActivity() {
         val activeBaseColor = if (darkMode) android.graphics.Color.rgb(105, 110, 120) else android.graphics.Color.rgb(190, 196, 204)
 
         lyricViews.forEachIndexed { i, view ->
-            if (i != index && i != previousIndex) view.paint.shader = null
+            // A TextView may wrap one lyric into multiple visual rows. Never leave
+            // a previous row's shader attached: only the current timed lyric is filled.
+            if (i != index) view.paint.shader = null
             when {
                 i == index -> {
                     val startMs = lyricLines[i].first
