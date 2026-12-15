@@ -49,6 +49,7 @@ import java.util.Date
 import java.util.Locale
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 class MainActivity : AppCompatActivity() {
     private lateinit var btStatus: TextView
@@ -97,6 +98,23 @@ class MainActivity : AppCompatActivity() {
     private var activeTabIndex = 0
     private var activityScrollView: android.widget.ScrollView? = null
     private var settingsScrollView: android.widget.ScrollView? = null
+
+    private lateinit var lyricsButton: com.google.android.material.button.MaterialButton
+    private lateinit var lyricsScroll: android.widget.ScrollView
+    private lateinit var lyricsContainer: LinearLayout
+    private val lyricsHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var lyricsVisible = false
+    private var lyricsTrackKey = ""
+    private var lyricsRequestToken = 0
+    private var lyricLines: List<Pair<Long, String>> = emptyList()
+    private val lyricViews = mutableListOf<TextView>()
+    private var activeLyricIndex = -1
+    private val lyricsTicker = object : Runnable {
+        override fun run() {
+            updateSynchronizedLyrics()
+            if (lyricsVisible && !isFinishing) lyricsHandler.postDelayed(this, 180L)
+        }
+    }
 
     private val requestNotificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -183,6 +201,23 @@ class MainActivity : AppCompatActivity() {
         nowPlayingArt = findViewById(R.id.nowPlayingArt)
         nowPlayingTitle = findViewById(R.id.nowPlayingTitle)
         nowPlayingArtist = findViewById(R.id.nowPlayingArtist)
+        lyricsButton = findViewById(R.id.lyricsButton)
+        lyricsScroll = findViewById(R.id.lyricsScroll)
+        lyricsContainer = findViewById(R.id.lyricsContainer)
+        lyricsButton.setOnClickListener {
+            lyricsVisible = !lyricsVisible
+            lyricsScroll.visibility = if (lyricsVisible) View.VISIBLE else View.GONE
+            lyricsButton.text = if (lyricsVisible) "Ocultar letras" else "Ver letras"
+            if (lyricsVisible) {
+                val metadata = activeMediaController()?.metadata
+                val title = metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+                val artist = (metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)
+                    ?: metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST)).orEmpty()
+                loadLyrics(title, artist, metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
+                lyricsHandler.removeCallbacks(lyricsTicker)
+                lyricsHandler.post(lyricsTicker)
+            } else lyricsHandler.removeCallbacks(lyricsTicker)
+        }
         findViewById<View>(R.id.nowPlayingCard).setOnClickListener {
             if (!NotificationReaderService.isListenerEnabled(this)) {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -856,51 +891,48 @@ class MainActivity : AppCompatActivity() {
             try {
                 connection = URL("https://api.github.com/repos/henriquealvarenga111-design/fnb48-companion/releases/latest").openConnection() as HttpURLConnection
                 connection.requestMethod = "GET"
-                connection.connectTimeout = 12000
-                connection.readTimeout = 12000
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
                 connection.setRequestProperty("Accept", "application/vnd.github+json")
                 connection.setRequestProperty("User-Agent", "Alpha-Conect-Android")
-                val responseCode = connection.responseCode
-                if (responseCode !in 200..299) throw IllegalStateException("GitHub HTTP $responseCode")
+                if (connection.responseCode !in 200..299) throw IllegalStateException("GitHub HTTP " + connection.responseCode)
                 val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                 val tag = release.optString("tag_name")
-                // Internal build tag is monotonic and is compared to Android versionCode,
-                // never to the human-readable versionName (for example, 1.00).
-                val latestBuildCode = Regex("build-(\\d+)", RegexOption.IGNORE_CASE)
-                    .find(tag)?.groupValues?.getOrNull(1)?.toLongOrNull()
-                    ?: -1L
+                val latestBuildCode = Regex("build-(\\d+)", RegexOption.IGNORE_CASE).find(tag)
+                    ?.groupValues?.getOrNull(1)?.toLongOrNull() ?: -1L
                 val releaseName = release.optString("name").ifBlank { tag }
                 val assets = release.optJSONArray("assets") ?: JSONArray()
                 var apkUrl: String? = null
                 for (i in 0 until assets.length()) {
                     val asset = assets.optJSONObject(i) ?: continue
-                    if (asset.optString("name") == "Alpha-Conect-debug.apk") {
+                    val assetName = asset.optString("name")
+                    if (assetName.endsWith(".apk", true) &&
+                        (assetName.equals("Alpha-Conect-debug.apk", true) || assetName.contains("alpha", true))) {
                         apkUrl = asset.optString("browser_download_url").takeIf { it.startsWith("https://") }
-                        break
+                        if (apkUrl != null) break
                     }
+                }
+                if (apkUrl == null && tag.isNotBlank()) {
+                    apkUrl = "https://github.com/henriquealvarenga111-design/fnb48-companion/releases/latest/download/Alpha-Conect-debug.apk"
                 }
                 val info = packageManager.getPackageInfo(packageName, 0)
                 val currentCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
                 val currentName = info.versionName?.takeIf { it.isNotBlank() } ?: "desconhecida"
                 runOnUiThread {
                     button?.isEnabled = true
-                    val versionSummary = "Versão atual: $currentName\nÚltima versão disponível: $releaseName"
-                    if (apkUrl == null) {
+                    val summary = "Versão atual: $currentName\nÚltima versão disponível: $releaseName"
+                    if (latestBuildCode < 0L) {
                         latestUpdateUrl = null
-                        status?.text = "$versionSummary\nNão foi encontrado um APK instalável nesta publicação."
-                        updateDownloadButton?.visibility = View.GONE
-                    } else if (latestBuildCode < 0L) {
-                        latestUpdateUrl = null
-                        status?.text = "$versionSummary\nNão foi possível identificar o número interno desta publicação."
+                        status?.text = "$summary\nNão foi possível identificar a versão publicada."
                         updateDownloadButton?.visibility = View.GONE
                     } else if (latestBuildCode <= currentCode) {
                         latestUpdateUrl = null
-                        status?.text = "$versionSummary\nVocê já está usando a versão mais recente."
+                        status?.text = "$summary\nVocê já está usando a versão mais recente."
                         updateDownloadButton?.visibility = View.GONE
                     } else {
                         latestUpdateUrl = apkUrl
                         updateDownloadFinished = false
-                        status?.text = "$versionSummary\nUma atualização está disponível."
+                        status?.text = "$summary\nUma atualização está disponível."
                         updateDownloadButton?.text = "Baixar e instalar atualização"
                         updateDownloadButton?.visibility = View.VISIBLE
                         showAppMessage("Nova atualização disponível.")
@@ -1250,18 +1282,155 @@ class MainActivity : AppCompatActivity() {
             val sessions=manager.getActiveSessions(android.content.ComponentName(this,NotificationReaderService::class.java))
             val controller=sessions.firstOrNull { isPlaybackActive(it.playbackState?.state) } ?: sessions.firstOrNull()
             val metadata=controller?.metadata
-            nowPlayingTitle.text=metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() } ?: "Nenhuma mídia em reprodução"
-            nowPlayingArtist.text=(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)
-                ?: metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST))?.takeIf { it.isNotBlank() } ?: "O título e a capa aparecerão aqui"
+            val title = metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+            val artist = (metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)
+                ?: metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST)).orEmpty()
+            nowPlayingTitle.text=title.ifBlank { "Nenhuma mídia em reprodução" }
+            nowPlayingArtist.text=artist.ifBlank { "O título e a capa aparecerão aqui" }
             val art=metadata?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART)
                 ?: metadata?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
             if(art!=null) nowPlayingArt.setImageBitmap(art) else nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
             if (updatePlaybackIcon) updatePlayPauseIcon(isPlaybackActive(controller?.playbackState?.state))
+            if (lyricsVisible && title.isNotBlank() && artist.isNotBlank()) {
+                loadLyrics(title, artist, metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
+            }
         } catch (_: Exception) {
-            // Some media providers invalidate metadata/artwork while changing tracks.
-            // Keep the screen alive and fall back to the app artwork.
             nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
         }
+    }
+
+    private fun loadLyrics(title: String, artist: String, durationMs: Long) {
+        if (title.isBlank() || artist.isBlank()) {
+            showLyricsMessage("Inicie uma música para procurar as letras.")
+            return
+        }
+        val key = "$title|$artist"
+        if (key == lyricsTrackKey && (lyricLines.isNotEmpty() || lyricsRequestToken > 0)) return
+        lyricsTrackKey = key
+        val token = ++lyricsRequestToken
+        lyricLines = emptyList()
+        activeLyricIndex = -1
+        showLyricsMessage("Procurando letras…")
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                var query = "track_name=" + URLEncoder.encode(title, "UTF-8") + "&artist_name=" + URLEncoder.encode(artist, "UTF-8")
+                if (durationMs > 0L) query += "&duration=" + (durationMs / 1000.0)
+                connection = URL("https://lrclib.net/api/get?$query").openConnection() as HttpURLConnection
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 10000
+                connection.readTimeout = 10000
+                connection.setRequestProperty("User-Agent", "AlphaConect/1.02 (Android)")
+                if (connection.responseCode !in 200..299) throw IllegalStateException("Lyrics request failed")
+                val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val parsed = parseSyncedLyrics(json.optString("syncedLyrics"))
+                val plain = json.optString("plainLyrics")
+                runOnUiThread {
+                    if (token != lyricsRequestToken || isFinishing) return@runOnUiThread
+                    if (parsed.isNotEmpty()) {
+                        lyricLines = parsed
+                        renderLyrics(parsed.map { it.second })
+                        updateSynchronizedLyrics()
+                    } else if (plain.isNotBlank()) {
+                        lyricLines = emptyList()
+                        renderLyrics(plain.lines().filter { it.isNotBlank() })
+                    } else {
+                        lyricsTrackKey = ""
+                        showLyricsMessage("Letras não encontradas para esta música.")
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    if (token == lyricsRequestToken && !isFinishing) {
+                        lyricsTrackKey = ""
+                        showLyricsMessage("Não foi possível encontrar as letras desta faixa.")
+                    }
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
+    }
+
+    private fun parseSyncedLyrics(raw: String): List<Pair<Long, String>> {
+        val result = mutableListOf<Pair<Long, String>>()
+        val pattern = Regex("\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?\\]\\s*(.*)")
+        raw.lineSequence().forEach { line ->
+            val match = pattern.find(line) ?: return@forEach
+            val minutes = match.groupValues[1].toLongOrNull() ?: return@forEach
+            val seconds = match.groupValues[2].toLongOrNull() ?: return@forEach
+            val millis = match.groupValues[3].padEnd(3, '0').take(3).toLongOrNull() ?: 0L
+            val text = match.groupValues[4].trim()
+            if (text.isNotBlank()) result.add((minutes * 60000L + seconds * 1000L + millis) to text)
+        }
+        return result.sortedBy { it.first }
+    }
+
+    private fun renderLyrics(lines: List<String>) {
+        lyricsContainer.removeAllViews()
+        lyricViews.clear()
+        activeLyricIndex = -1
+        if (lines.isEmpty()) {
+            showLyricsMessage("Letras indisponíveis.")
+            return
+        }
+        lines.forEach { line ->
+            val view = TextView(this).apply {
+                text = line
+                textSize = 19f
+                setTextColor(android.graphics.Color.GRAY)
+                gravity = Gravity.CENTER
+                setPadding(dp(12), dp(13), dp(12), dp(13))
+                setLineSpacing(dp(3).toFloat(), 1f)
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                alpha = 0.48f
+            }
+            lyricsContainer.addView(view, LinearLayout.LayoutParams(-1, -2))
+            lyricViews.add(view)
+        }
+    }
+
+    private fun showLyricsMessage(message: String) {
+        lyricsContainer.removeAllViews()
+        lyricViews.clear()
+        activeLyricIndex = -1
+        lyricsContainer.addView(TextView(this).apply {
+            text = message
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(if ((resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+                android.graphics.Color.LTGRAY else android.graphics.Color.DKGRAY)
+            setPadding(dp(18), dp(30), dp(18), dp(30))
+        }, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private fun updateSynchronizedLyrics() {
+        if (!lyricsVisible || lyricLines.isEmpty() || lyricViews.isEmpty()) return
+        val state = activeMediaController()?.playbackState ?: return
+        var position = state.position.coerceAtLeast(0L)
+        if (isPlaybackActive(state.state) && state.lastPositionUpdateTime > 0L) {
+            position += ((android.os.SystemClock.elapsedRealtime() - state.lastPositionUpdateTime) * state.playbackSpeed).toLong().coerceAtLeast(0L)
+        }
+        var index = -1
+        for (i in lyricLines.indices) {
+            if (lyricLines[i].first <= position) index = i else break
+        }
+        if (index < 0 || index == activeLyricIndex) return
+        activeLyricIndex = index
+        val accent = prefs.getInt("accent_custom", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }
+            ?: accentColor(prefs.getString("accent_color", "blue") ?: "blue")
+        lyricViews.forEachIndexed { i, view ->
+            val active = i == index
+            view.animate().cancel()
+            view.animate().alpha(if (active) 1f else 0.42f)
+                .scaleX(if (active) 1.035f else 1f).scaleY(if (active) 1.035f else 1f)
+                .setDuration(260L).start()
+            view.setTextColor(if (active) accent else if ((resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+                android.graphics.Color.rgb(177, 185, 196) else android.graphics.Color.rgb(112, 120, 132))
+        }
+        val activeView = lyricViews[index]
+        val targetY = (activeView.top - (lyricsScroll.height - activeView.height) / 2).coerceAtLeast(0)
+        lyricsScroll.smoothScrollTo(0, targetY)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -1284,6 +1453,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        lyricsHandler.removeCallbacks(lyricsTicker)
+        lyricsRequestToken++
         if (receiverRegistered) unregisterReceiver(btReceiver)
         if (nowPlayingReceiverRegistered) unregisterReceiver(nowPlayingReceiver)
         try { unregisterReceiver(updateDownloadReceiver) } catch (_: IllegalArgumentException) {}
