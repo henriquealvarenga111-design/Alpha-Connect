@@ -4,7 +4,7 @@
         <item name="android:statusBarColor">?attr/colorSurface</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:fontFamily">sans</item>
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:windowBackground">#F4F5F7</item>
         <item name="android:colorAccent">#26384A</item>
         <item name="colorSecondary">#26384A</item>
