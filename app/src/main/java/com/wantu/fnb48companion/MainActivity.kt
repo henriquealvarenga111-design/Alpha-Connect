@@ -117,11 +117,13 @@ class MainActivity : AppCompatActivity() {
         if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("theme_transition_pending", false)) {
             getSharedPreferences("fnb48", Context.MODE_PRIVATE).edit().remove("theme_transition_pending").apply()
             window.decorView.alpha = 0f
-            window.decorView.scaleX = 0.985f
-            window.decorView.scaleY = 0.985f
+            window.decorView.scaleX = 0.992f
+            window.decorView.scaleY = 0.992f
             window.decorView.post {
                 window.decorView.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                    .setDuration(420L).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                    .setDuration(480L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .start()
             }
         }
 
@@ -168,7 +170,7 @@ class MainActivity : AppCompatActivity() {
         btnPrevious.setOnClickListener { sendMediaCommand("previous") }
         btnPlayPause.setOnClickListener {
             val controller = activeMediaController()
-            val playing = controller?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
+            val playing = isPlaybackActive(controller?.playbackState?.state)
             sendMediaCommand(if (playing) "pause" else "play")
         }
         btnNext.setOnClickListener { sendMediaCommand("next") }
@@ -260,12 +262,24 @@ class MainActivity : AppCompatActivity() {
             parent.addView(TextView(this).apply { text=title.uppercase(Locale.ROOT); textSize=12f; letterSpacing=0.08f; setTextColor(secondary); setTypeface(null, android.graphics.Typeface.BOLD); setPadding(2,14,0,9) })
         }
         fun infoCard(parent: LinearLayout, title: String, value: String): TextView {
-            val card = com.google.android.material.card.MaterialCardView(this).apply { radius=20f; cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=1; strokeColor=stroke }
-            val box = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(18,16,18,16) }
-            box.addView(TextView(this).apply { text=title.uppercase(Locale.ROOT); textSize=12f; setTextColor(secondary); setTypeface(null, android.graphics.Typeface.BOLD) })
-            val valueView = TextView(this).apply { text=value; textSize=15f; setTextColor(primary); setPadding(0,8,0,0) }
+            val card = com.google.android.material.card.MaterialCardView(this).apply {
+                radius=22f; cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=1; strokeColor=stroke
+                minimumHeight=dp(104)
+            }
+            val box = LinearLayout(this).apply {
+                orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER_VERTICAL
+                setPadding(dp(20),dp(18),dp(20),dp(18))
+            }
+            box.addView(TextView(this).apply {
+                text=title.uppercase(Locale.ROOT); textSize=11f; letterSpacing=0.08f
+                setTextColor(secondary); setTypeface(null, android.graphics.Typeface.BOLD)
+            })
+            val valueView = TextView(this).apply {
+                text=value; textSize=16f; setTextColor(primary); setPadding(0,dp(10),0,0)
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            }
             box.addView(valueView); card.addView(box)
-            parent.addView(card, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=12 })
+            parent.addView(card, LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin=dp(12) })
             return valueView
         }
         fun showPickerSheet(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
@@ -283,7 +297,8 @@ class MainActivity : AppCompatActivity() {
             }
             sheet.setContentView(root); sheet.show()
         }
-        heading(activityPage, "Sua atividade", "Acompanhe o uso e o estado da conexão Bluetooth.")
+        heading(activityPage, "Sua atividade", "Resumo da conexão e do funcionamento do FN-B48.")
+        activityPage.minimumHeight = (resources.displayMetrics.heightPixels - dp(190)).coerceAtLeast(dp(420))
         val usage = infoCard(activityPage, "Tempo conectado", usageStats.text.toString())
         val history = infoCard(activityPage, "Histórico de conexão", historyText.text.toString())
         val diagnostics = infoCard(activityPage, "Diagnóstico", diagnosticText.text.toString())
@@ -305,9 +320,10 @@ class MainActivity : AppCompatActivity() {
                     prefs.edit().putBoolean(key,checked).apply()
                     if (themeSwitch) {
                         prefs.edit().putBoolean("theme_transition_pending", true).apply()
-                        window.decorView.animate().alpha(0f).scaleX(0.985f).scaleY(0.985f)
-                            .setDuration(220L)
-                            .setInterpolator(android.view.animation.AccelerateInterpolator())
+                        window.decorView.animate().cancel()
+                        window.decorView.animate().alpha(0f).scaleX(0.992f).scaleY(0.992f)
+                            .setDuration(260L)
+                            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
                             .withEndAction {
                                 AppCompatDelegate.setDefaultNightMode(
                                     if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
@@ -757,9 +773,15 @@ class MainActivity : AppCompatActivity() {
         return try {
             val manager = getSystemService(Context.MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
             val sessions = manager.getActiveSessions(android.content.ComponentName(this, NotificationReaderService::class.java))
-            sessions.firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }
+            sessions.firstOrNull { isPlaybackActive(it.playbackState?.state) }
                 ?: sessions.firstOrNull()
         } catch (_: Exception) { null }
+    }
+
+    private fun isPlaybackActive(state: Int?): Boolean {
+        return state == android.media.session.PlaybackState.STATE_PLAYING ||
+            state == android.media.session.PlaybackState.STATE_BUFFERING ||
+            state == android.media.session.PlaybackState.STATE_CONNECTING
     }
 
     private fun sendMediaCommand(command: String) {
@@ -769,15 +791,27 @@ class MainActivity : AppCompatActivity() {
             return
         }
         try {
+            val state = controller.playbackState
+            if (command == "previous" &&
+                (state == null || state.actions and android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS == 0L)) {
+                Toast.makeText(this, "Este player não permite voltar para a faixa anterior neste momento.", Toast.LENGTH_SHORT).show()
+                updatePlayPauseIcon(isPlaybackActive(state?.state))
+                return
+            }
             when (command) {
                 "previous" -> controller.transportControls.skipToPrevious()
                 "next" -> controller.transportControls.skipToNext()
                 "play" -> controller.transportControls.play()
                 "pause" -> controller.transportControls.pause()
             }
-            android.os.Handler(mainLooper).postDelayed({ refreshNowPlaying() }, 350L)
+            // Spotify Free can reject the previous-track request. Do not let that
+            // request make the play/pause control appear paused when playback continues.
+            android.os.Handler(mainLooper).postDelayed({
+                refreshNowPlaying(updatePlaybackIcon = command != "previous")
+            }, 500L)
         } catch (_: Exception) {
             Toast.makeText(this, "O player não aceitou esse comando.", Toast.LENGTH_SHORT).show()
+            refreshNowPlaying(updatePlaybackIcon = command != "previous")
         }
     }
 
@@ -787,7 +821,7 @@ class MainActivity : AppCompatActivity() {
         btnPlayPause.contentDescription = if (playing) "Pausar" else "Reproduzir"
     }
 
-    private fun refreshNowPlaying() {
+    private fun refreshNowPlaying(updatePlaybackIcon: Boolean = true) {
         if (!NotificationReaderService.isListenerEnabled(this)) {
             nowPlayingTitle.text = "Ative o acesso às notificações para ver a mídia"
             nowPlayingArtist.text = "O Android exige essa permissão para ler a sessão de mídia"
@@ -797,7 +831,7 @@ class MainActivity : AppCompatActivity() {
         try {
             val manager=getSystemService(Context.MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
             val sessions=manager.getActiveSessions(android.content.ComponentName(this,NotificationReaderService::class.java))
-            val controller=sessions.firstOrNull { it.playbackState?.state==android.media.session.PlaybackState.STATE_PLAYING } ?: sessions.firstOrNull()
+            val controller=sessions.firstOrNull { isPlaybackActive(it.playbackState?.state) } ?: sessions.firstOrNull()
             val metadata=controller?.metadata
             nowPlayingTitle.text=metadata?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() } ?: "Nenhuma mídia em reprodução"
             nowPlayingArtist.text=(metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)
@@ -805,7 +839,7 @@ class MainActivity : AppCompatActivity() {
             val art=metadata?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART)
                 ?: metadata?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
             if(art!=null) nowPlayingArt.setImageBitmap(art) else nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
-            updatePlayPauseIcon(controller?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING)
+            if (updatePlaybackIcon) updatePlayPauseIcon(isPlaybackActive(controller?.playbackState?.state))
         } catch (_: Exception) {
             // Some media providers invalidate metadata/artwork while changing tracks.
             // Keep the screen alive and fall back to the app artwork.
