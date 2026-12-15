@@ -565,18 +565,10 @@ class MainActivity : AppCompatActivity() {
                     if (themeSwitch) {
                         val targetMode = if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
                         if (AppCompatDelegate.getDefaultNightMode() != targetMode) {
-                            // Fade the current screen out before AppCompat recreates it.
-                            // This avoids an abrupt flash while the themed views are rebuilt.
-                            window.decorView.animate().cancel()
-                            window.decorView.animate()
-                                .alpha(0f)
-                                .setDuration(150L)
-                                .setInterpolator(android.view.animation.DecelerateInterpolator())
-                                .withEndAction {
-                                    AppCompatDelegate.setDefaultNightMode(targetMode)
-                                    overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
-                                }
-                                .start()
+                            // Let AppCompat recreate the Activity normally. A manual alpha
+                            // animation here can leave the window/content transparent or
+                            // interrupt view restoration during a DayNight configuration change.
+                            AppCompatDelegate.setDefaultNightMode(targetMode)
                         }
                     }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
