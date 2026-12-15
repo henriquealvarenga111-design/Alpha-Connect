@@ -1,101 +1,97 @@
 # Alpha Connect
 
-Aplicativo Android para o fone gamer A'Gold FN-B48.
+<p align="center">
+  <strong>Recursos extras e controles para o headset A'Gold FN-B48</strong><br>
+  Aplicativo Android desenvolvido em Kotlin.
+</p>
 
-## 📱 O que o app faz
+## Visão geral
 
-| Função | Descrição |
-|--------|-----------|
-| **Leitor de Notificações** | Lê mensagens do WhatsApp, Telegram, etc. no seu FN-B48 via voz TTS |
-| **Modo Transparência** | Amplifica som ambiente pelo microfone do celular e toca no fone usando baixa latência |
-| **Localizador (Find My Buds)** | Toca um alarme estridente de 2200 Hz para achar o fone perdido |
-| **Bateria falada** | Anuncia a bateria do fone ao conectar |
+O Alpha Connect reúne ferramentas de conexão Bluetooth, leitura de notificações e controle de mídia em uma interface com temas personalizáveis.
 
-## 📦 Como compilar o APK
+## Funcionalidades
 
-### Passo 1: Instalar Android Studio
-1. Baixe o Android Studio de: https://developer.android.com/studio
-2. Instale com opções padrão (inclui JDK 17 e SDK)
+### Conexão e headset
+- Identificação de conexão e desconexão Bluetooth.
+- Aviso por voz ao conectar o fone.
+- Histórico de conexões, última desconexão e estatísticas básicas de uso.
+- Diagnóstico de conectividade Bluetooth e saída de áudio.
+- Atalho do leitor de notificações nas Configurações rápidas do Android.
 
-### Passo 2: Abrir o projeto
-1. Abra o Android Studio
-2. File → Open → selecione esta pasta (AndroidFN-B48)
-3. Aguarde o Gradle sincronizar (pode demorar 2-3 minutos)
+### Leitor de notificações
+- Leitura em voz alta de notificações enquanto a saída de áudio Bluetooth está ativa.
+- Opções para anunciar o aplicativo e ler o conteúdo da mensagem.
+- Ajuste da velocidade da fala.
+- Filtro para ignorar notificações de mídia e controles de reprodução.
+- Silenciamento temporário e configuração do aviso de conexão.
 
-### Passo 3: Gerar o APK
-1. Build → Build Bundle(s) / APK(s) → Build APK(s)
-2. Ao final, clique em "locate" para encontrar o arquivo
-3. O APK será em: `app/build/outputs/apk/release/app-release.apk`
+### Player e letras
+- Exibição da faixa, artista e capa obtidos da sessão de mídia do Android.
+- Controles de reproduzir/pausar, faixa anterior e próxima faixa, conforme suporte do player.
+- Barra de progresso com tempo decorrido e duração.
+- Busca na faixa pela barra de progresso quando o aplicativo de música disponibiliza essa ação.
+- Busca de letras e sincronização por tempo quando há letras sincronizadas disponíveis.
+- Rolagem manual das letras com retomada automática do acompanhamento.
 
-### Passo 4: Transferir para o Galaxy A57
-1. Copie o APK para o celular:
-   - USB: conecte e copie para pasta "Downloads"
-   - Ou use Google Drive/WhatsApp
+### Interface e manutenção
+- Navegação por abas com gesto lateral.
+- Temas claro e escuro.
+- Personalização da cor de destaque e dos botões.
+- Verificação manual e periódica de atualizações, com download e instalação do APK.
+- Apresentação inicial das permissões necessárias.
 
-### Passo 5: Instalar no Galaxy A57
-1. Abra "Meus arquivos" → "Downloads" → toe no APK
-2. O Android pedirá permissão para instalar apps desconhecidos → Ative
-3. Confirme instalação
+## Requisitos e permissões
 
-## ⚙️ Configuração inicial
+- Android 9 (API 28) ou superior.
+- Permissão Bluetooth para detectar o headset.
+- Acesso às notificações do Android para ler notificações e consultar sessões de mídia. Essa autorização é concedida separadamente nas configurações do sistema.
+- Permissão de notificações para avisos do aplicativo nas versões compatíveis do Android.
 
-Ao abrir o app:
-1. **Permissões necessárias**: Conceda Bluetooth, Microfone e Notificações
-2. **Leitor de notificações**: Ative nas "Configurações do Android → Aplicativos → Alpha Connect → Permissões → Notificações"
-3. **Conectar o FN-B48** via Bluetooth normalmente nas configurações do celular
+Alguns recursos dependem do suporte do aplicativo de música e do Android. A barra de progresso só permite avançar ou retroceder quando a sessão de mídia oferece suporte à busca na faixa. A disponibilidade de letras sincronizadas também varia conforme a música e o catálogo de letras.
 
-## 🔧 Estrutura do projeto
+## Download
 
+A versão mais recente do APK de teste é publicada automaticamente na página **Releases**:
+
+[Baixar a versão mais recente](https://github.com/henriquealvarenga111-design/fnb48-companion/releases/latest)
+
+## Compilar
+
+O projeto utiliza Gradle, JDK 17 e Android SDK.
+
+1. Instale o [Android Studio](https://developer.android.com/studio) com o Android SDK.
+2. Abra o repositório no Android Studio e aguarde a sincronização do Gradle.
+3. Execute a tarefa `assembleDebug` ou inicie o workflow **Build Alpha Connect APK** na aba **Actions**.
+
+O GitHub Actions compila o APK, publica o artefato e cria uma Release para builds de depuração.
+
+## Estrutura do projeto
+
+```text
+app/
+├── src/main/java/com/wantu/fnb48companion/
+│   ├── MainActivity.kt                   # Interface, player, letras e configurações
+│   ├── NotificationReaderService.kt     # Leitura de notificações e sessões de mídia
+│   ├── NotificationReaderTileService.kt # Atalho nas Configurações rápidas
+│   ├── BatteryVoiceReceiver.kt           # Eventos Bluetooth e aviso de conexão
+│   └── UpdateCheckWorker.kt              # Verificação periódica de atualizações
+├── src/main/res/                         # Layouts, ícones, temas e recursos
+└── build.gradle.kts                      # Configuração do módulo Android
+.github/workflows/workflow.yml            # Compilação e publicação automática
+README.md                                 # Documentação do projeto
 ```
-AndroidFN-B48/
-├── app/                     # Código do app
-│   ├── src/main/java/com/wantu/fnb48companion/
-│   │   ├── MainActivity.kt          # Interface principal
-│   │   ├── TransparencyService.kt   # Serviço de transparência
-│   │   ├── NotificationReaderService.kt  # Leitor de notificações
-│   │   └── BatteryVoiceReceiver.kt  # Receptor de conexão
-│   └── src/main/res/
-│       ├── layout/activity_main.xml   # Layout da tela
-│       └── values/strings.xml         # Textos do app
-├── app/build.gradle.kts     # Configuração Gradle
-├── gradle.properties        # Propriedades Gradle
-├── settings.gradle.kts      # Configurações do projeto
-└── README.md                # Este arquivo
-```
 
-## 📋 Funções implementadas
+## Tecnologias
 
-### 1. Bateria falada (TTS)
-- Detecta conexão do FN-B48 via Bluetooth
-- Usa Android TextToSpeech em português do Brasil
-- Anuncia: "Fone conectado. Bateria em 85 por cento."
+- Kotlin e Android SDK
+- AndroidX AppCompat, Core e WorkManager
+- Material Components
+- Android MediaSession / MediaController
+- Android TextToSpeech
+- [LRCLIB](https://lrclib.net/) para busca de letras
 
-### 2. Leitor de notificações
-- Serviço `NotificationListenerService`
-- Filter: WhatsApp, Telegram, Instagram
-- Voz: "Mensagem de [contato] no WhatsApp: [texto]"
+## Limitações conhecidas
 
-### 3. Modo Transparência
-- Serviço foreground com microfone
-- Bypass de áudio direto via AudioRecord/AudioTrack
-- Latência ~50ms (óptimo para gaming)
-
-### 4. Localizador
-- Alarme de 2200 Hz com ToneGenerator
-- Pulsos de 400ms ON / 300ms OFF
-- Volume máximo até parar ou desconectar
-
-## 🗑️ Limpeza
-
-Para remover todo o ambiente de compilação:
-- Apague a pasta `AndroidFN-B48` da sua Área de Trabalho
-- Ou execute `desinstalar_tudo.bat`
-
-## 📞 Suporte
-
-Qualquer dúvida sobre:
-- Configuração do Bluetooth
-- Permissões do Android
-- Compilação do APK
-
-Estou à disposição!
+- O Alpha Connect não altera configurações internas do firmware do FN-B48.
+- Não há implementação de modo de transparência de áudio nesta versão.
+- Metadados, controles de reprodução, busca na faixa e letras dependem dos recursos disponibilizados pelos aplicativos e serviços Android.
