@@ -304,16 +304,9 @@ class MainActivity : AppCompatActivity() {
                 }
                 val incoming = getChildAt(target)
                 if (commit) {
-                    outgoing?.let { page ->
-                        page.animate().translationX(if (target > currentTab) -width else width)
-                            .setDuration(250L).setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
-                            .withEndAction { page.visibility = View.GONE; page.translationX = 0f; clearSwipeBlur(page) }.start()
-                    }
-                    incoming?.let { page ->
-                        page.animate().translationX(0f).setDuration(250L)
-                            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
-                            .withEndAction { clearSwipeBlur(page) }.start()
-                    }
+                    // Reuse the same navigation animator as tab taps to avoid competing animations.
+                    clearSwipeBlur(outgoing)
+                    clearSwipeBlur(incoming)
                     navigateToTab(target)
                 } else {
                     outgoing?.let { page ->
