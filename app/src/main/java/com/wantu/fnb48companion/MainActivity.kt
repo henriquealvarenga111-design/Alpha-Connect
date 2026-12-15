@@ -978,9 +978,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val background = if (dark) android.graphics.Color.rgb(38, 44, 54) else android.graphics.Color.rgb(255, 255, 255)
-        val foreground = if (dark) android.graphics.Color.rgb(244, 247, 251) else android.graphics.Color.rgb(27, 35, 45)
-        val accent = if (error) android.graphics.Color.rgb(220, 83, 83) else accentColor(prefs.getString("accent_color", "blue") ?: "blue")
+        val bannerBgColor = if (dark) android.graphics.Color.rgb(38, 44, 54) else android.graphics.Color.rgb(255, 255, 255)
+        val messageTextColor = if (dark) android.graphics.Color.rgb(244, 247, 251) else android.graphics.Color.rgb(27, 35, 45)
+        val messageAccentColor = if (error) android.graphics.Color.rgb(220, 83, 83) else accentColor(prefs.getString("accent_color", "blue") ?: "blue")
         val banner = LinearLayout(this).apply {
             tag = "fn_b48_message"
             orientation = LinearLayout.HORIZONTAL
@@ -988,7 +988,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(16), dp(13), dp(18), dp(13))
             elevation = dp(10).toFloat()
             background = GradientDrawable().apply {
-                setColor(background)
+                setColor(bannerBgColor)
                 cornerRadius = dp(17).toFloat()
                 setStroke(dp(1), if (dark) android.graphics.Color.rgb(65, 74, 88) else android.graphics.Color.rgb(226, 230, 236))
             }
@@ -1002,14 +1002,14 @@ class MainActivity : AppCompatActivity() {
             setTextColor(android.graphics.Color.WHITE)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(accent)
+                setColor(messageAccentColor)
             }
         }
         banner.addView(mark, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(12) })
         banner.addView(TextView(this).apply {
             text = message
             textSize = 14f
-            setTextColor(foreground)
+            setTextColor(messageTextColor)
             maxLines = 3
             gravity = Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(0, -2, 1f))
