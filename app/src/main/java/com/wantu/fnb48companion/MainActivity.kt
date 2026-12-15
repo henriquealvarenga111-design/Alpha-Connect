@@ -119,7 +119,7 @@ class MainActivity : AppCompatActivity() {
             window.decorView.alpha = 0f
             window.decorView.scaleX = 0.985f
             window.decorView.scaleY = 0.985f
-            window.decorView.translationY = dp(10)
+            window.decorView.translationY = dp(10).toFloat()
             window.decorView.post {
                 window.decorView.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
                     .setDuration(380L)
