@@ -25,7 +25,7 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
         }
         override fun onPlaybackStateChanged(state: android.media.session.PlaybackState?) {
             val controller = activeController()
-            publishNowPlaying(controller?.metadata, state?.state == android.media.session.PlaybackState.STATE_PLAYING)
+            publishNowPlaying(controller?.metadata, isPlaybackActive(state?.state))
         }
     }
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
@@ -43,9 +43,9 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
                 }
             }
         }
-        val active = current.firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }
+        val active = current.firstOrNull { isPlaybackActive(it.playbackState?.state) }
             ?: current.firstOrNull()
-        publishNowPlaying(active?.metadata, active?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING)
+        publishNowPlaying(active?.metadata, isPlaybackActive(active?.playbackState?.state))
     }
 
     override fun onCreate() {
@@ -77,9 +77,15 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
     private fun activeController(): MediaController? {
         return try {
             mediaSessionManager.getActiveSessions(ComponentName(this, NotificationReaderService::class.java))
-                .firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING }
+                .firstOrNull { isPlaybackActive(it.playbackState?.state) }
                 ?: mediaSessionManager.getActiveSessions(ComponentName(this, NotificationReaderService::class.java)).firstOrNull()
         } catch (_: SecurityException) { null }
+    }
+
+    private fun isPlaybackActive(state: Int?): Boolean {
+        return state == android.media.session.PlaybackState.STATE_PLAYING ||
+            state == android.media.session.PlaybackState.STATE_BUFFERING ||
+            state == android.media.session.PlaybackState.STATE_CONNECTING
     }
 
     private fun publishNowPlaying(metadata: MediaMetadata?, playing: Boolean? = null) {
@@ -91,7 +97,7 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
                 ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
         }.getOrDefault("")
         val isPlaying = playing ?: runCatching {
-            activeController()?.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
+            isPlaybackActive(activeController()?.playbackState?.state)
         }.getOrDefault(false)
         val intent = Intent(ACTION_NOW_PLAYING).setPackage(packageName)
             .putExtra("title", title).putExtra("artist", artist).putExtra("playing", isPlaying)
@@ -121,7 +127,7 @@ class NotificationReaderService : NotificationListenerService(), TextToSpeech.On
             }
             if (token != null) {
                 val controller = MediaController(this, token)
-                publishNowPlaying(controller.metadata, controller.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING)
+                publishNowPlaying(controller.metadata, isPlaybackActive(controller.playbackState?.state))
             }
         } catch (_: Exception) {}
         val prefs = getSharedPreferences("fnb48", Context.MODE_PRIVATE)
