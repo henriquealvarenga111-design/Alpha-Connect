@@ -86,7 +86,7 @@ jobs:
               ;;
           esac
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle "$GRADLE_TASK" --no-daemon -PVERSION_CODE=${{ github.run_number }} -PVERSION_NAME=1.08
+          gradle "$GRADLE_TASK" --no-daemon -PVERSION_CODE=${{ github.run_number }} -PVERSION_NAME=1.09
 
       - name: Verify APK output
         shell: bash
@@ -116,7 +116,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Alpha Connect 1.08
+          name: Alpha Connect 1.09
           body: "Atualização automática do Alpha Connect."
           make_latest: true
           files: app/build/outputs/apk/debug/*.apk
