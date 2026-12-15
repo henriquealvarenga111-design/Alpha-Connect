@@ -180,7 +180,7 @@ class MainActivity : AppCompatActivity() {
         }
         androidx.core.content.ContextCompat.registerReceiver(this, nowPlayingReceiver, android.content.IntentFilter(NotificationReaderService.ACTION_NOW_PLAYING), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         nowPlayingReceiverRegistered = true
-        ContextCompat.registerReceiver(this, updateDownloadReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this, updateDownloadReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED)
 
         // Monta a navegação somente depois de inicializar todas as views usadas por ela.
         installTabNavigation()
@@ -848,7 +848,7 @@ class MainActivity : AppCompatActivity() {
                     if (asset.optString("name") == "FN-B48-Companion-debug.apk") { apkUrl = asset.optString("browser_download_url").takeIf { it.startsWith("https://") }; break }
                 }
                 val info = packageManager.getPackageInfo(packageName, 0)
-                val currentCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+                val currentCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
                 runOnUiThread {
                     button.isEnabled = true
                     if (buildNumber <= currentCode || apkUrl == null) {
