@@ -216,6 +216,14 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         installAlphaConnectTypeface()
+        if (prefs.getBoolean("theme_transition_pending", false)) {
+            prefs.edit().remove("theme_transition_pending").apply()
+            window.decorView.alpha = 0f
+            window.decorView.post {
+                window.decorView.animate().alpha(1f).setDuration(280L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            }
+        }
         btStatus = findViewById(R.id.btStatus)
         lastSeenText = findViewById(R.id.lastSeenText)
         connectionDetails = findViewById(R.id.connectionDetails)
@@ -240,12 +248,18 @@ class MainActivity : AppCompatActivity() {
         // Keep manual touch scrolling available without the playback ticker fighting it.
         lyricsScroll.isVerticalScrollBarEnabled = false
         lyricsScroll.isHorizontalScrollBarEnabled = false
-        lyricsScroll.setOnTouchListener { _, event ->
+        lyricsScroll.setOnTouchListener { view, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
-                    lyricsAutoFollowPausedUntil = android.os.SystemClock.uptimeMillis() + 8_000L
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                    lyricsAutoFollowPausedUntil = android.os.SystemClock.uptimeMillis() + 8_000L
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    // The lyrics ScrollView sits inside the main page ScrollView.
+                    // Prevent the parent from stealing vertical drag gestures.
+                    view.parent?.requestDisallowInterceptTouchEvent(true)
+                    lyricsAutoFollowPausedUntil = android.os.SystemClock.uptimeMillis() + 20_000L
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.parent?.requestDisallowInterceptTouchEvent(false)
+                    lyricsAutoFollowPausedUntil = android.os.SystemClock.uptimeMillis() + 20_000L
+                }
             }
             false
         }
@@ -310,6 +324,7 @@ class MainActivity : AppCompatActivity() {
                 showAppMessage("Autorize o Alpha Connect em Acesso às notificações.", error = true)
             } else {
                 prefs.edit().putBoolean("notif_reader_on", checked).apply()
+                playReaderToggleSound(checked)
                 speak(if (checked) "Leitor de notificações ativado" else "Leitor de notificações desativado")
             }
         }
@@ -335,36 +350,6 @@ class MainActivity : AppCompatActivity() {
         refreshDashboard()
         registerBluetoothReceiver()
         checkPermissions()
-        installButtonAnimations()
-    }
-
-    // Applies the same tactile press animation to every button/control, including
-    // buttons created dynamically by the tab and settings builders.
-    private fun installButtonAnimations() {
-        val root = window.decorView
-        fun attach(view: View) {
-            val isButton = view is Button ||
-                view is ImageButton ||
-                view is com.google.android.material.button.MaterialButton ||
-                view is CompoundButton ||
-                (view is TextView && view.isClickable && view !is android.widget.EditText)
-            if (isButton && view.id != R.id.btnPrevious &&
-                view.id != R.id.btnPlayPause && view.id != R.id.btnNext &&
-                view.getTag(R.id.alpha_button_animation_installed) != true) {
-                view.setTag(R.id.alpha_button_animation_installed, true)
-                view.setOnTouchListener { target, event ->
-                    if (event.actionMasked == MotionEvent.ACTION_DOWN) animateButtonTap(target)
-                    false
-                }
-            }
-            if (view is ViewGroup) {
-                for (i in 0 until view.childCount) attach(view.getChildAt(i))
-            }
-        }
-        attach(root)
-        root.viewTreeObserver.addOnGlobalLayoutListener {
-            if (!isFinishing) attach(root)
-        }
     }
 
     private fun animateButtonTap(view: View) {
@@ -377,13 +362,9 @@ class MainActivity : AppCompatActivity() {
             .setDuration(85L)
             .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0.2f, 1f))
             .withEndAction {
-                view.animate()
-                    .scaleX(1f).scaleY(1f)
-                    .setDuration(220L)
-                    .setInterpolator(android.view.animation.OvershootInterpolator(1.25f))
-                    .start()
-            }
-            .start()
+                view.animate().scaleX(1f).scaleY(1f).setDuration(220L)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(1.25f)).start()
+            }.start()
     }
 
     private fun installTabNavigation(savedInstanceState: Bundle?) {
@@ -659,35 +640,24 @@ class MainActivity : AppCompatActivity() {
                     if (themeSwitch) {
                         val targetMode = if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
                         if (AppCompatDelegate.getDefaultNightMode() != targetMode) {
-                            // Give the theme switch the same short tactile press feedback
-                            // as the other interactive controls before AppCompat recreates the Activity.
                             button.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
-                            button.animate().cancel()
-                            button.scaleX = 1f
-                            button.scaleY = 1f
-                            button.animate()
-                                .scaleX(0.92f).scaleY(0.92f)
-                                .setDuration(85L)
-                                .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0.2f, 1f))
+                            // Fade the current screen out; the recreated Activity fades back in
+                            // from onCreate, avoiding the ineffective post-recreation transition.
+                            window.decorView.animate().cancel()
+                            window.decorView.animate().alpha(0f).setDuration(160L)
+                                .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
                                 .withEndAction {
-                                    button.animate()
-                                        .scaleX(1f).scaleY(1f)
-                                        .setDuration(220L)
-                                        .setInterpolator(android.view.animation.OvershootInterpolator(1.25f))
-                                        .withEndAction {
-                                            AppCompatDelegate.setDefaultNightMode(targetMode)
-                                            // Crossfade the outgoing and recreated Activity for a smooth theme change.
-                                            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
-                                        }
-                                        .start()
-                                }
-                                .start()
+                                    prefs.edit().putBoolean("theme_transition_pending", true).apply()
+                                    AppCompatDelegate.setDefaultNightMode(targetMode)
+                                }.start()
                         }
                     }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
                         button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                         showAppMessage("Autorize o acesso às notificações.", error = true)
+                    } else if (key=="notif_reader_on") {
+                        playReaderToggleSound(checked)
                     }
                     if (key=="notif_reader_on" && ::toggleNotifReader.isInitialized) toggleNotifReader.isChecked=button.isChecked
                     if (key=="reader_announce_app" && ::checkReadApp.isInitialized) checkReadApp.isChecked=checked
@@ -1236,6 +1206,16 @@ class MainActivity : AppCompatActivity() {
         val result = "Bluetooth: ${if (connected) "conectado" else "sem conexão ativa"}\nSaída Bluetooth: ${if (btAudio) "detectada" else "não detectada"}\nBateria: não disponibilizada pelo FN-B48/Android\nMicrofone e alto-falantes: exigem teste físico."
         diagnosticText.text = result
         showAppMessage("Diagnóstico concluído")
+    }
+
+    private fun playReaderToggleSound(enabled: Boolean) {
+        val tone = android.media.ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+        tone.startTone(
+            if (enabled) android.media.ToneGenerator.TONE_PROP_ACK
+            else android.media.ToneGenerator.TONE_PROP_NACK,
+            140
+        )
+        android.os.Handler(mainLooper).postDelayed({ tone.release() }, 250L)
     }
 
     private fun speak(text: String) {
