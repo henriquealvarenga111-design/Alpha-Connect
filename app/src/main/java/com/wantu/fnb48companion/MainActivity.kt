@@ -115,17 +115,13 @@ class MainActivity : AppCompatActivity() {
     private val lyricViews = mutableListOf<TextView>()
     private var activeLyricIndex = -1
     private var lyricsAutoFollowPausedUntil = 0L
+    private val lyricsManualScrollResumeDelayMs = 2200L
+    private var initialPermissionFlow = false
     private val lyricsTicker = object : Runnable {
         override fun run() {
             updateSynchronizedLyrics()
             if (lyricsVisible && !isFinishing) lyricsHandler.postDelayed(this, 32L)
         }
-    }
-
-    private val requestNotificationPermission = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (!granted) showAppMessage("Ative as notificações do Alpha Connect para receber avisos de atualização.", error = true)
     }
 
     private fun scheduleUpdateChecks() {
@@ -158,7 +154,13 @@ class MainActivity : AppCompatActivity() {
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { checkConnectedDevices() }
+    ) {
+        checkConnectedDevices()
+        if (initialPermissionFlow) {
+            initialPermissionFlow = false
+            promptNotificationListenerAccess()
+        }
+    }
 
     private val btReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -251,14 +253,29 @@ class MainActivity : AppCompatActivity() {
         lyricsScroll.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                    // The lyrics ScrollView sits inside the main page ScrollView.
-                    // Prevent the parent from stealing vertical drag gestures.
-                    view.parent?.requestDisallowInterceptTouchEvent(true)
-                    lyricsAutoFollowPausedUntil = android.os.SystemClock.uptimeMillis() + 20_000L
+                    // Prevent every ancestor ScrollView from intercepting the lyrics drag.
+                    var ancestor: android.view.ViewParent? = view.parent
+                    while (ancestor != null) {
+                        ancestor.requestDisallowInterceptTouchEvent(true)
+                        ancestor = ancestor.parent
+                    }
+                    lyricsAutoFollowPausedUntil = android.os.SystemClock.uptimeMillis() + lyricsManualScrollResumeDelayMs
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    view.parent?.requestDisallowInterceptTouchEvent(false)
-                    lyricsAutoFollowPausedUntil = android.os.SystemClock.uptimeMillis() + 20_000L
+                    var ancestor: android.view.ViewParent? = view.parent
+                    while (ancestor != null) {
+                        ancestor.requestDisallowInterceptTouchEvent(false)
+                        ancestor = ancestor.parent
+                    }
+                    lyricsAutoFollowPausedUntil = android.os.SystemClock.uptimeMillis() + lyricsManualScrollResumeDelayMs
+                    // Resume following the latest active line even if the lyric index
+                    // did not change while the user was manually browsing.
+                    lyricsHandler.postDelayed({
+                        if (lyricsVisible && !isFinishing &&
+                            android.os.SystemClock.uptimeMillis() >= lyricsAutoFollowPausedUntil) {
+                            followActiveLyric()
+                        }
+                    }, lyricsManualScrollResumeDelayMs + 80L)
                 }
             }
             false
@@ -292,9 +309,6 @@ class MainActivity : AppCompatActivity() {
         // Monta a navegação somente depois de inicializar todas as views usadas por ela.
         installTabNavigation(savedInstanceState)
         scheduleUpdateChecks()
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
         checkForAppUpdates(null, updateStatusView)
 
         bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
@@ -349,7 +363,70 @@ class MainActivity : AppCompatActivity() {
         updateLastSeen()
         refreshDashboard()
         registerBluetoothReceiver()
-        checkPermissions()
+        showFirstRunPermissionsIfNeeded()
+    }
+
+    private fun showFirstRunPermissionsIfNeeded() {
+        if (prefs.getBoolean("first_run_permissions_explained", false)) {
+            checkConnectedDevices()
+            return
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Permissões do Alpha Connect")
+            .setMessage(
+                "Para funcionar corretamente, o Alpha Connect precisa de algumas permissões:\n\n" +
+                    "• Bluetooth: detectar quando o fone está conectado.\n" +
+                    "• Notificações: mostrar avisos, inclusive sobre atualizações.\n" +
+                    "• Acesso às notificações: opcional, necessário para ler mensagens e identificar a música em reprodução.\n\n" +
+                    "Você poderá conceder ou recusar cada acesso. O acesso às notificações será solicitado separadamente nas configurações do Android."
+            )
+            .setPositiveButton("Continuar") { _, _ ->
+                prefs.edit().putBoolean("first_run_permissions_explained", true).apply()
+                requestInitialRuntimePermissions()
+            }
+            .setNegativeButton("Agora não") { _, _ ->
+                prefs.edit().putBoolean("first_run_permissions_explained", true).apply()
+                checkConnectedDevices()
+            }
+            .setOnCancelListener {
+                prefs.edit().putBoolean("first_run_permissions_explained", true).apply()
+                checkConnectedDevices()
+            }
+            .show()
+    }
+
+    private fun requestInitialRuntimePermissions() {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        initialPermissionFlow = true
+        if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray())
+        else {
+            initialPermissionFlow = false
+            checkConnectedDevices()
+            promptNotificationListenerAccess()
+        }
+    }
+
+    private fun promptNotificationListenerAccess() {
+        if (NotificationReaderService.isListenerEnabled(this) || isFinishing) return
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Ativar leitor de notificações")
+            .setMessage(
+                "Para ler notificações em voz alta e mostrar a música atual, permita o acesso do Alpha Connect às notificações. " +
+                    "O Android abrirá uma tela do sistema para você ativar essa opção. Esse acesso é opcional."
+            )
+            .setPositiveButton("Abrir configurações") { _, _ ->
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+            .setNegativeButton("Depois", null)
+            .show()
     }
 
     private fun animateButtonTap(view: View) {
@@ -1095,16 +1172,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkPermissions() {
-        val needed = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.BLUETOOTH_CONNECT)
-        }
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray()) else checkConnectedDevices()
+        checkConnectedDevices()
     }
 
     @Suppress("DEPRECATION")
@@ -1560,11 +1628,22 @@ class MainActivity : AppCompatActivity() {
 
         if (index >= 0 && previousIndex != index &&
             android.os.SystemClock.uptimeMillis() >= lyricsAutoFollowPausedUntil) {
-            val activeView = lyricViews[index]
-            val targetY = (activeView.top - (lyricsScroll.height - activeView.height) / 2).coerceAtLeast(0)
-            lyricsScroll.smoothScrollTo(0, targetY)
+            followActiveLyric()
         }
     }
+
+    private fun followActiveLyric() {
+        val index = activeLyricIndex
+        if (!lyricsVisible || index !in lyricViews.indices) return
+        val activeView = lyricViews[index]
+        val targetY = (activeView.top - (lyricsScroll.height - activeView.height) / 2).coerceAtLeast(0)
+        val maxScroll = (lyricsContainer.height - lyricsScroll.height).coerceAtLeast(0)
+        val clampedTarget = targetY.coerceAtMost(maxScroll)
+        if (kotlin.math.abs(lyricsScroll.scrollY - clampedTarget) > dp(18)) {
+            lyricsScroll.smoothScrollTo(0, clampedTarget)
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("ui_selected_tab", activeTabIndex)
         outState.putInt("ui_activity_scroll_y", activityScrollView?.scrollY ?: 0)
