@@ -1,10 +1,10 @@
 @echo off
-title Alpha Conect - APK Builder
+title Alpha Connect - APK Builder
 color 0A
 
 echo.
 echo  ╔═══════════════════════════════════════════════════════════════╗
-echo  ║  Alpha Conect - APK Builder                               ║
+echo  ║  Alpha Connect - APK Builder                               ║
 echo  ║  ============================================================ ║
 echo  ║  Este script instalará as ferramentas necessárias e          ║
 echo  ║  compilará o APK para você.                                    ║
