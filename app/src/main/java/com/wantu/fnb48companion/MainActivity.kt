@@ -279,7 +279,7 @@ class MainActivity : AppCompatActivity() {
                 setTypeface(null, android.graphics.Typeface.BOLD)
             }
             box.addView(valueView); card.addView(box)
-            parent.addView(card, LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin=dp(12) })
+            parent.addView(card, LinearLayout.LayoutParams(-1,dp(140)).apply { bottomMargin=dp(12) })
             return valueView
         }
         fun showPickerSheet(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
