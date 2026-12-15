@@ -114,6 +114,15 @@ class MainActivity : AppCompatActivity() {
         AppCompatDelegate.setDefaultNightMode(if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        if (prefs.getBoolean("theme_transition_pending", false)) {
+            prefs.edit().remove("theme_transition_pending").apply()
+            val content = findViewById<FrameLayout>(android.R.id.content)
+            content.alpha = 0f
+            content.post {
+                content.animate().alpha(1f).setDuration(280L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            }
+        }
         btStatus = findViewById(R.id.btStatus)
         lastSeenText = findViewById(R.id.lastSeenText)
         connectionDetails = findViewById(R.id.connectionDetails)
@@ -135,7 +144,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.nowPlayingCard).setOnClickListener {
             if (!NotificationReaderService.isListenerEnabled(this)) {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                Toast.makeText(this, "Ative o acesso do FN-B48 Companion às notificações para identificar a mídia.", Toast.LENGTH_LONG).show()
+                showAppMessage("Ative o acesso do FN-B48 Companion às notificações para identificar a mídia.", error = true)
             } else {
                 refreshNowPlaying()
             }
@@ -170,7 +179,7 @@ class MainActivity : AppCompatActivity() {
             if (checked && !NotificationReaderService.isListenerEnabled(this)) {
                 button.isChecked = false
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                Toast.makeText(this, "Autorize o FN-B48 Companion em Acesso às notificações.", Toast.LENGTH_LONG).show()
+                showAppMessage("Autorize o FN-B48 Companion em Acesso às notificações.", error = true)
             } else {
                 prefs.edit().putBoolean("notif_reader_on", checked).apply()
                 speak(if (checked) "Leitor de notificações ativado" else "Leitor de notificações desativado")
@@ -439,18 +448,22 @@ class MainActivity : AppCompatActivity() {
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
                     if (themeSwitch) {
-                        // Let AppCompat recreate the Activity with the new theme.
-                        // Avoid animating decorView: it causes partial redraws and visual jumps
-                        // while Android is replacing themed resources.
-                        window.decorView.animate().cancel()
-                        AppCompatDelegate.setDefaultNightMode(
-                            if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-                        )
+                        // Fade the current screen out, recreate with the new palette, then fade in.
+                        prefs.edit().putBoolean("theme_transition_pending", true).apply()
+                        val content = findViewById<FrameLayout>(android.R.id.content)
+                        content.animate().cancel()
+                        content.animate().alpha(0f).setDuration(150L)
+                            .setInterpolator(android.view.animation.AccelerateInterpolator())
+                            .withEndAction {
+                                AppCompatDelegate.setDefaultNightMode(
+                                    if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+                                )
+                            }.start()
                     }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
                         button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                        Toast.makeText(this@MainActivity,"Autorize o acesso às notificações.",Toast.LENGTH_LONG).show()
+                        showAppMessage("Autorize o acesso às notificações.", error = true)
                     }
                     if (key=="notif_reader_on" && ::toggleNotifReader.isInitialized) toggleNotifReader.isChecked=button.isChecked
                     if (key=="reader_announce_app" && ::checkReadApp.isInitialized) checkReadApp.isChecked=checked
@@ -896,7 +909,7 @@ class MainActivity : AppCompatActivity() {
         val btAudio = outputs.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
         val result = "Bluetooth: ${if (connected) "conectado" else "sem conexão ativa"}\nSaída Bluetooth: ${if (btAudio) "detectada" else "não detectada"}\nBateria: não disponibilizada pelo FN-B48/Android\nMicrofone e alto-falantes: exigem teste físico."
         diagnosticText.text = result
-        Toast.makeText(this, "Diagnóstico concluído", Toast.LENGTH_SHORT).show()
+        showAppMessage("Diagnóstico concluído")
     }
 
     private fun speak(text: String) {
@@ -926,14 +939,14 @@ class MainActivity : AppCompatActivity() {
     private fun sendMediaCommand(command: String) {
         val controller = activeMediaController()
         if (controller == null) {
-            Toast.makeText(this, "Nenhum player ativo. Ative o acesso às notificações e inicie uma música.", Toast.LENGTH_SHORT).show()
+            showAppMessage("Nenhum player ativo. Ative o acesso às notificações e inicie uma música.", error = true)
             return
         }
         try {
             val state = controller.playbackState
             if (command == "previous" &&
                 (state == null || state.actions and android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS == 0L)) {
-                Toast.makeText(this, "Este player não permite voltar para a faixa anterior neste momento.", Toast.LENGTH_SHORT).show()
+                showAppMessage("Este player não permite voltar para a faixa anterior neste momento.", error = true)
                 updatePlayPauseIcon(isPlaybackActive(state?.state))
                 return
             }
@@ -949,9 +962,68 @@ class MainActivity : AppCompatActivity() {
                 refreshNowPlaying(updatePlaybackIcon = command != "previous")
             }, 500L)
         } catch (_: Exception) {
-            Toast.makeText(this, "O player não aceitou esse comando.", Toast.LENGTH_SHORT).show()
+            showAppMessage("O player não aceitou esse comando.", error = true)
             refreshNowPlaying(updatePlaybackIcon = command != "previous")
         }
+    }
+
+    private fun showAppMessage(message: String, error: Boolean = false) {
+        val root = findViewById<FrameLayout>(android.R.id.content) ?: return
+        // Keep only the latest app message, like a compact native banner.
+        for (i in root.childCount - 1 downTo 0) {
+            val child = root.getChildAt(i)
+            if (child.tag == "fn_b48_message") {
+                child.animate().cancel()
+                root.removeView(child)
+            }
+        }
+        val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val background = if (dark) android.graphics.Color.rgb(38, 44, 54) else android.graphics.Color.rgb(255, 255, 255)
+        val foreground = if (dark) android.graphics.Color.rgb(244, 247, 251) else android.graphics.Color.rgb(27, 35, 45)
+        val accent = if (error) android.graphics.Color.rgb(220, 83, 83) else accentColor(prefs.getString("accent_color", "blue") ?: "blue")
+        val banner = LinearLayout(this).apply {
+            tag = "fn_b48_message"
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(13), dp(18), dp(13))
+            elevation = dp(10).toFloat()
+            background = GradientDrawable().apply {
+                setColor(background)
+                cornerRadius = dp(17).toFloat()
+                setStroke(dp(1), if (dark) android.graphics.Color.rgb(65, 74, 88) else android.graphics.Color.rgb(226, 230, 236))
+            }
+            alpha = 0f
+            translationY = -dp(22).toFloat()
+        }
+        val mark = TextView(this).apply {
+            text = if (error) "!" else "✓"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.WHITE)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(accent)
+            }
+        }
+        banner.addView(mark, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(12) })
+        banner.addView(TextView(this).apply {
+            text = message
+            textSize = 14f
+            setTextColor(foreground)
+            maxLines = 3
+            gravity = Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(banner, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
+            leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(16)
+        })
+        banner.animate().alpha(1f).translationY(0f).setDuration(260L)
+            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0.8f, 0.2f, 1f)).start()
+        android.os.Handler(mainLooper).postDelayed({
+            if (banner.parent === root) {
+                banner.animate().alpha(0f).translationY(-dp(16).toFloat()).setDuration(190L)
+                    .withEndAction { if (banner.parent === root) root.removeView(banner) }.start()
+            }
+        }, 2600L)
     }
 
     // Feedback tátil e animação curta para os controles de mídia.
@@ -970,13 +1042,18 @@ class MainActivity : AppCompatActivity() {
         if (!::btnPlayPause.isInitialized) return
         val icon = if (playing) R.drawable.ic_pause else R.drawable.ic_play
         if (btnPlayPause.tag != icon) {
+            // Play and pause use the exact same symmetric morph sequence.
             btnPlayPause.animate().cancel()
-            btnPlayPause.animate().alpha(0f).scaleX(0.72f).scaleY(0.72f).rotation(-12f)
-                .setDuration(95L).withEndAction {
+            btnPlayPause.animate().alpha(0f).scaleX(0.72f).scaleY(0.72f)
+                .setDuration(110L)
+                .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+                .withEndAction {
                     btnPlayPause.setImageResource(icon)
                     btnPlayPause.tag = icon
-                    btnPlayPause.animate().alpha(1f).scaleX(1f).scaleY(1f).rotation(0f)
-                        .setDuration(230L).setInterpolator(android.view.animation.OvershootInterpolator(1.5f)).start()
+                    btnPlayPause.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                        .setDuration(220L)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(1.25f))
+                        .start()
                 }.start()
         }
         btnPlayPause.contentDescription = if (playing) "Pausar" else "Reproduzir"
