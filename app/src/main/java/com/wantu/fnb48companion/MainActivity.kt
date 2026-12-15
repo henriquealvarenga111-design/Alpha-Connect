@@ -962,6 +962,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun animatePlayerTap(view: View) {
+        view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
         view.animate().cancel()
         view.animate().scaleX(0.88f).scaleY(0.88f).setDuration(85L)
             .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0.2f, 1f))
