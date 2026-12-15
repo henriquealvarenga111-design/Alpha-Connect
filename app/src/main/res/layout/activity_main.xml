@@ -6,7 +6,7 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:padding="20dp">
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="FN-B48 COMPANION" android:textColor="@color/text_secondary"
+            android:text="ALPHA CONECT" android:textColor="@color/text_secondary"
             android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.14"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="Painel do fone" android:textColor="@color/text_primary"
