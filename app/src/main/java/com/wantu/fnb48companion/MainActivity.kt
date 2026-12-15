@@ -27,6 +27,8 @@ import android.widget.FrameLayout
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.graphics.Typeface
 import android.widget.CompoundButton
 import android.widget.SeekBar
 import android.widget.TextView
@@ -50,6 +52,8 @@ import java.util.Locale
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.io.File
+import java.util.zip.GZIPInputStream
 
 class MainActivity : AppCompatActivity() {
     private lateinit var btStatus: TextView
@@ -89,6 +93,7 @@ class MainActivity : AppCompatActivity() {
     private var ttsReady = false
     private var receiverRegistered = false
     private val prefs by lazy { getSharedPreferences("fnb48", Context.MODE_PRIVATE) }
+    private var alphaConnectTypeface: Typeface? = null
     private var bluetoothAdapter: BluetoothAdapter? = null
     private var updateStatusView: TextView? = null
     private var updateDownloadButton: com.google.android.material.button.MaterialButton? = null
@@ -179,10 +184,37 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Applies the supplied SF Pro Display Black font to every app-owned text view,
+    // including views created later (tabs, dialogs hosted in this window, and lyrics).
+    private fun installAlphaConnectTypeface() {
+        val fontFile = File(cacheDir, "sf_pro_display_black.ttf")
+        if (!fontFile.exists() || fontFile.length() < 1000L) {
+            resources.openRawResource(R.raw.sf_pro_display_black).use { raw ->
+                GZIPInputStream(raw).use { gzip ->
+                    fontFile.outputStream().use { output -> gzip.copyTo(output) }
+                }
+            }
+        }
+        val font = Typeface.createFromFile(fontFile)
+        alphaConnectTypeface = font
+        val root = window.decorView
+        fun applyFont(view: View) {
+            if (view is TextView && view.typeface != font) view.typeface = font
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) applyFont(view.getChildAt(index))
+            }
+        }
+        applyFont(root)
+        root.viewTreeObserver.addOnGlobalLayoutListener {
+            if (!isFinishing && alphaConnectTypeface === font) applyFont(root)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         AppCompatDelegate.setDefaultNightMode(if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        installAlphaConnectTypeface()
         btStatus = findViewById(R.id.btStatus)
         lastSeenText = findViewById(R.id.lastSeenText)
         connectionDetails = findViewById(R.id.connectionDetails)
