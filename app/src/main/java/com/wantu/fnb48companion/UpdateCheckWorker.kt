@@ -37,8 +37,9 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : Worker(con
 
             val prefs = applicationContext.getSharedPreferences("fnb48", Context.MODE_PRIVATE)
             if (prefs.getLong("last_update_notification_build", -1L) != latestBuild) {
-                showUpdateNotification(release.optString("name").ifBlank { "Nova versão disponível" })
-                prefs.edit().putLong("last_update_notification_build", latestBuild).apply()
+                if (showUpdateNotification(release.optString("name").ifBlank { "Nova versão disponível" })) {
+                    prefs.edit().putLong("last_update_notification_build", latestBuild).apply()
+                }
             }
             Result.success()
         } catch (_: Exception) {
@@ -48,7 +49,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : Worker(con
         }
     }
 
-    private fun showUpdateNotification(version: String) {
+    private fun showUpdateNotification(version: String): Boolean {
         val context = applicationContext
         val channelId = "app_updates"
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -74,8 +75,10 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : Worker(con
             .build()
         try {
             NotificationManagerCompat.from(context).notify(4101, notification)
+            return true
         } catch (_: SecurityException) {
             // Android 13+ requires notification permission.
+            return false
         }
     }
 }
