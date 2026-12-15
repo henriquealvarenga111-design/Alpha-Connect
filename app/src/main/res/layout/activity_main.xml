@@ -69,7 +69,7 @@
                     app:cornerRadius="16dp" app:backgroundTint="@color/button_secondary"/>
                 <ScrollView android:id="@+id/lyricsScroll" android:layout_width="match_parent"
                     android:layout_height="260dp" android:layout_marginTop="8dp" android:visibility="gone"
-                    android:fillViewport="true" android:overScrollMode="never">
+                    android:fillViewport="true" android:overScrollMode="never" android:scrollbars="none">
                     <LinearLayout android:id="@+id/lyricsContainer" android:layout_width="match_parent"
                         android:layout_height="wrap_content" android:orientation="vertical"
                         android:gravity="center_horizontal" android:paddingTop="34dp" android:paddingBottom="34dp"/>
