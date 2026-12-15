@@ -1,4 +1,4 @@
-# Alpha Conect
+# Alpha Connect
 
 Aplicativo Android para o fone gamer A'Gold FN-B48.
 
@@ -41,7 +41,7 @@ Aplicativo Android para o fone gamer A'Gold FN-B48.
 
 Ao abrir o app:
 1. **Permissões necessárias**: Conceda Bluetooth, Microfone e Notificações
-2. **Leitor de notificações**: Ative nas "Configurações do Android → Aplicativos → Alpha Conect → Permissões → Notificações"
+2. **Leitor de notificações**: Ative nas "Configurações do Android → Aplicativos → Alpha Connect → Permissões → Notificações"
 3. **Conectar o FN-B48** via Bluetooth normalmente nas configurações do celular
 
 ## 🔧 Estrutura do projeto
