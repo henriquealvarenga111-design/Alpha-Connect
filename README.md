@@ -73,7 +73,7 @@ app/
 │   ├── MainActivity.kt                   # Interface, player, letras e configurações
 │   ├── NotificationReaderService.kt     # Leitura de notificações e sessões de mídia
 │   ├── NotificationReaderTileService.kt # Atalho nas Configurações rápidas
-│   ├── BatteryVoiceReceiver.kt           # Eventos Bluetooth e aviso de conexão
+│   ├── BatteryVoiceReceiver.kt           # Registro auxiliar de eventos Bluetooth
 │   └── UpdateCheckWorker.kt              # Verificação periódica de atualizações
 ├── src/main/res/                         # Layouts, ícones, temas e recursos
 └── build.gradle.kts                      # Configuração do módulo Android
