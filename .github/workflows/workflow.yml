@@ -1,4 +1,4 @@
-name: Build Alpha Conect APK
+name: Build Alpha Connect APK
 
 concurrency:
   group: fn-b48-android-build
@@ -109,7 +109,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Alpha Conect 1.02
-          body: "Atualização automática do Alpha Conect."
+          name: Alpha Connect 1.02
+          body: "Atualização automática do Alpha Connect."
           make_latest: true
           files: app/build/outputs/apk/debug/*.apk
