@@ -834,7 +834,7 @@ class MainActivity : AppCompatActivity() {
                 // never to the human-readable versionName (for example, 1.00).
                 val latestBuildCode = Regex("build-(\\d+)", RegexOption.IGNORE_CASE)
                     .find(tag)?.groupValues?.getOrNull(1)?.toLongOrNull()
-                    ?: release.optLong("target_commitish_version_code", -1L)
+                    ?: -1L
                 val releaseName = release.optString("name").ifBlank { tag }
                 val assets = release.optJSONArray("assets") ?: JSONArray()
                 var apkUrl: String? = null
@@ -850,23 +850,23 @@ class MainActivity : AppCompatActivity() {
                 val currentName = info.versionName?.takeIf { it.isNotBlank() } ?: "desconhecida"
                 runOnUiThread {
                     button.isEnabled = true
-                    val versionSummary = "Versão atual: $currentName\\nÚltima versão disponível: $releaseName"
+                    val versionSummary = "Versão atual: $currentName\nÚltima versão disponível: $releaseName"
                     if (apkUrl == null) {
                         latestUpdateUrl = null
-                        status.text = "$versionSummary\\nNão foi encontrado um APK instalável nesta publicação."
+                        status.text = "$versionSummary\nNão foi encontrado um APK instalável nesta publicação."
                         updateDownloadButton?.visibility = View.GONE
                     } else if (latestBuildCode < 0L) {
                         latestUpdateUrl = null
-                        status.text = "$versionSummary\\nNão foi possível identificar o número interno desta publicação."
+                        status.text = "$versionSummary\nNão foi possível identificar o número interno desta publicação."
                         updateDownloadButton?.visibility = View.GONE
                     } else if (latestBuildCode <= currentCode) {
                         latestUpdateUrl = null
-                        status.text = "$versionSummary\\nVocê já está usando a versão mais recente."
+                        status.text = "$versionSummary\nVocê já está usando a versão mais recente."
                         updateDownloadButton?.visibility = View.GONE
                     } else {
                         latestUpdateUrl = apkUrl
                         updateDownloadFinished = false
-                        status.text = "$versionSummary\\nUma atualização está disponível."
+                        status.text = "$versionSummary\nUma atualização está disponível."
                         updateDownloadButton?.text = "Baixar e instalar atualização"
                         updateDownloadButton?.visibility = View.VISIBLE
                         showAppMessage("Nova atualização disponível.")
