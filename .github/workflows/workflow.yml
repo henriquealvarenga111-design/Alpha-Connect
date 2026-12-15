@@ -59,7 +59,9 @@ jobs:
         if: env.BUILD_VARIANT == 'debug'
         shell: bash
         run: |
+          test -s app/debug.keystore.b64
           base64 --decode app/debug.keystore.b64 > app/debug.keystore
+          test -s app/debug.keystore
 
       - name: Build APK
         shell: bash
