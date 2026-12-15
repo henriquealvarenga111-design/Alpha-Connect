@@ -117,12 +117,13 @@ class MainActivity : AppCompatActivity() {
         if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("theme_transition_pending", false)) {
             getSharedPreferences("fnb48", Context.MODE_PRIVATE).edit().remove("theme_transition_pending").apply()
             window.decorView.alpha = 0f
-            window.decorView.scaleX = 0.992f
-            window.decorView.scaleY = 0.992f
+            window.decorView.scaleX = 0.985f
+            window.decorView.scaleY = 0.985f
+            window.decorView.translationY = dp(10)
             window.decorView.post {
-                window.decorView.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                    .setDuration(480L)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                window.decorView.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                    .setDuration(380L)
+                    .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
                     .start()
             }
         }
@@ -247,7 +248,55 @@ class MainActivity : AppCompatActivity() {
         lateinit var navigateToTab: (Int) -> Unit
         var swipeStartX = 0f
         var swipeStartY = 0f
+        var swipeTarget = -1
         val pages = object : FrameLayout(this) {
+            private fun preview(dx: Float) {
+                val direction = if (dx < 0) 1 else -1
+                val target = (currentTab + direction).coerceIn(0, 2)
+                if (target == currentTab) {
+                    getChildAt(currentTab)?.translationX = dx * 0.18f
+                    return
+                }
+                if (swipeTarget != target) {
+                    if (swipeTarget >= 0) {
+                        getChildAt(swipeTarget)?.visibility = View.GONE
+                        getChildAt(swipeTarget)?.translationX = 0f
+                    }
+                    swipeTarget = target
+                    getChildAt(target)?.apply {
+                        animate().cancel()
+                        visibility = View.VISIBLE
+                        alpha = 1f
+                    }
+                }
+                val width = this.width.toFloat().coerceAtLeast(1f)
+                getChildAt(currentTab)?.translationX = dx
+                getChildAt(target)?.translationX = (if (direction > 0) width else -width) + dx
+            }
+
+            private fun settleSwipe(commit: Boolean) {
+                val width = this.width.toFloat().coerceAtLeast(1f)
+                val target = swipeTarget
+                if (target < 0) return
+                val outgoing = getChildAt(currentTab)
+                val incoming = getChildAt(target)
+                if (commit) {
+                    outgoing?.animate()?.translationX(if (target > currentTab) -width else width)
+                        ?.setDuration(220L)?.setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+                        ?.withEndAction { outgoing.visibility = View.GONE; outgoing.translationX = 0f }?.start()
+                    incoming?.animate()?.translationX(0f)?.setDuration(220L)
+                        ?.setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))?.start()
+                    navigateToTab(target)
+                } else {
+                    outgoing?.animate()?.translationX(0f)?.setDuration(190L)
+                        ?.setInterpolator(android.view.animation.DecelerateInterpolator())?.start()
+                    incoming?.animate()?.translationX(if (target > currentTab) width else -width)?.setDuration(190L)
+                        ?.setInterpolator(android.view.animation.DecelerateInterpolator())
+                        ?.withEndAction { incoming.visibility = View.GONE; incoming.translationX = 0f }?.start()
+                }
+                swipeTarget = -1
+            }
+
             override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
@@ -257,9 +306,7 @@ class MainActivity : AppCompatActivity() {
                     MotionEvent.ACTION_MOVE -> {
                         val dx = event.x - swipeStartX
                         val dy = event.y - swipeStartY
-                        if (kotlin.math.abs(dx) > dp(64) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
-                            return true
-                        }
+                        if (kotlin.math.abs(dx) > dp(10) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.15f) return true
                     }
                 }
                 return super.onInterceptTouchEvent(event)
@@ -267,16 +314,21 @@ class MainActivity : AppCompatActivity() {
 
             override fun onTouchEvent(event: MotionEvent): Boolean {
                 when (event.actionMasked) {
+                    MotionEvent.ACTION_MOVE -> {
+                        preview(event.x - swipeStartX)
+                        return true
+                    }
                     MotionEvent.ACTION_UP -> {
                         val dx = event.x - swipeStartX
-                        if (kotlin.math.abs(dx) > dp(64)) {
-                            val next = (currentTab + if (dx < 0) 1 else -1).coerceIn(0, 2)
-                            if (next != currentTab) navigateToTab(next)
-                        }
+                        val commit = kotlin.math.abs(dx) > width * 0.22f && swipeTarget >= 0
+                        settleSwipe(commit)
                         performClick()
                         return true
                     }
-                    MotionEvent.ACTION_CANCEL -> return true
+                    MotionEvent.ACTION_CANCEL -> {
+                        settleSwipe(false)
+                        return true
+                    }
                 }
                 return true
             }
@@ -363,9 +415,10 @@ class MainActivity : AppCompatActivity() {
                     if (themeSwitch) {
                         prefs.edit().putBoolean("theme_transition_pending", true).apply()
                         window.decorView.animate().cancel()
-                        window.decorView.animate().alpha(0f).scaleX(0.992f).scaleY(0.992f)
-                            .setDuration(260L)
-                            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+                        window.decorView.animate().alpha(0f).scaleX(0.985f).scaleY(0.985f)
+                            .translationY(dp(10).toFloat())
+                            .setDuration(170L)
+                            .setInterpolator(android.view.animation.PathInterpolator(0.4f, 0f, 1f, 1f))
                             .withEndAction {
                                 AppCompatDelegate.setDefaultNightMode(
                                     if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
@@ -619,19 +672,22 @@ class MainActivity : AppCompatActivity() {
         val icons = listOf(R.drawable.ic_tab_home,R.drawable.ic_tab_activity,R.drawable.ic_tab_settings)
         fun select(index: Int) {
             val previous = currentTab
-            val outgoing = when (previous) { 0 -> home; 1 -> activityScroll; else -> settingsScroll }
-            val incoming = when (index) { 0 -> home; 1 -> activityScroll; else -> settingsScroll }
+            val outgoing = pages.getChildAt(previous)
+            val incoming = pages.getChildAt(index)
             currentTab = index
             prefs.edit().putInt("selected_tab",index).apply()
             if (previous != index) {
-                outgoing.animate().cancel()
-                incoming.animate().cancel()
-                outgoing.visibility = View.GONE
-                incoming.visibility = View.VISIBLE
-                incoming.translationX = if (index > previous) dp(22).toFloat() else -dp(22).toFloat()
-                incoming.alpha = 0f
-                incoming.animate().translationX(0f).alpha(1f).setDuration(210L)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                val width = pages.width.toFloat().coerceAtLeast(1f)
+                outgoing?.animate()?.cancel()
+                incoming?.animate()?.cancel()
+                incoming?.visibility = View.VISIBLE
+                if (incoming?.translationX == 0f) incoming.translationX = if (index > previous) width else -width
+                incoming?.alpha = 1f
+                outgoing?.animate()?.translationX(if (index > previous) -width else width)
+                    ?.setDuration(240L)?.setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+                    ?.withEndAction { outgoing.visibility = View.GONE; outgoing.translationX = 0f }?.start()
+                incoming?.animate()?.translationX(0f)?.setDuration(240L)
+                    ?.setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))?.start()
             } else {
                 home.visibility=if(index==0) View.VISIBLE else View.GONE
                 activityScroll.visibility=if(index==1) View.VISIBLE else View.GONE
