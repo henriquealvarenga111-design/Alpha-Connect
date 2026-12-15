@@ -94,6 +94,9 @@ class MainActivity : AppCompatActivity() {
     private var latestUpdateUrl: String? = null
     private var updateDownloadId: Long = -1L
     private var updateDownloadFinished = false
+    private var activeTabIndex = 0
+    private var activityScrollView: android.widget.ScrollView? = null
+    private var settingsScrollView: android.widget.ScrollView? = null
 
     private val requestNotificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -193,7 +196,7 @@ class MainActivity : AppCompatActivity() {
         ContextCompat.registerReceiver(this, updateDownloadReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED)
 
         // Monta a navegação somente depois de inicializar todas as views usadas por ela.
-        installTabNavigation()
+        installTabNavigation(savedInstanceState)
         scheduleUpdateChecks()
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -254,7 +257,7 @@ class MainActivity : AppCompatActivity() {
         checkPermissions()
     }
 
-    private fun installTabNavigation() {
+    private fun installTabNavigation(savedInstanceState: Bundle?) {
         val content = findViewById<FrameLayout>(android.R.id.content)
         val home = content.getChildAt(0) as View
         content.removeAllViews()
@@ -285,7 +288,8 @@ class MainActivity : AppCompatActivity() {
         hideCard(btnDiagnostics)
 
         val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
-        var currentTab = 0
+        var currentTab = if (savedInstanceState != null) savedInstanceState.getInt("ui_selected_tab", 0).coerceIn(0, 2) else 0
+        activeTabIndex = currentTab
         lateinit var navigateToTab: (Int) -> Unit
         var swipeStartX = 0f
         var swipeStartY = 0f
@@ -428,6 +432,8 @@ class MainActivity : AppCompatActivity() {
         }
         val (activityScroll, activityPage) = page()
         val (settingsScroll, settingsPage) = page()
+        activityScrollView = activityScroll
+        settingsScrollView = settingsScroll
         fun heading(parent: LinearLayout, title: String, sub: String) {
             parent.addView(TextView(this).apply { text=title; textSize=28f; setTextColor(primary); setTypeface(null, android.graphics.Typeface.BOLD) })
             parent.addView(TextView(this).apply { text=sub; textSize=14f; setTextColor(secondary); setPadding(0,6,0,20) })
@@ -777,7 +783,7 @@ class MainActivity : AppCompatActivity() {
             val outgoing = pages.getChildAt(previous)
             val incoming = pages.getChildAt(index)
             currentTab = index
-            prefs.edit().putInt("selected_tab",index).apply()
+            activeTabIndex = index
             if (previous != index) {
                 val width = pages.width.toFloat().coerceAtLeast(1f)
                 outgoing?.animate()?.cancel()
@@ -821,7 +827,11 @@ class MainActivity : AppCompatActivity() {
         }
         shell.addView(nav,LinearLayout.LayoutParams(-1,dp(58)))
         content.addView(shell)
-        select(prefs.getInt("selected_tab",0).coerceIn(0,2))
+        select(currentTab)
+        if (savedInstanceState != null) {
+            activityScroll.post { activityScroll.scrollTo(0, savedInstanceState.getInt("ui_activity_scroll_y", 0)) }
+            settingsScroll.post { settingsScroll.scrollTo(0, savedInstanceState.getInt("ui_settings_scroll_y", 0)) }
+        }
         // Garante contraste consistente: no tema escuro, os textos da interface ficam claros.
         if (dark) {
             fun makeDarkTextReadable(view: View) {
@@ -1252,6 +1262,13 @@ class MainActivity : AppCompatActivity() {
             // Keep the screen alive and fall back to the app artwork.
             nowPlayingArt.setImageResource(R.drawable.ic_launcher_art)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("ui_selected_tab", activeTabIndex)
+        outState.putInt("ui_activity_scroll_y", activityScrollView?.scrollY ?: 0)
+        outState.putInt("ui_settings_scroll_y", settingsScrollView?.scrollY ?: 0)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onResume() {
