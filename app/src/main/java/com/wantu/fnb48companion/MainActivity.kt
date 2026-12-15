@@ -243,7 +243,49 @@ class MainActivity : AppCompatActivity() {
         hideCard(btnDiagnostics)
 
         val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
-        val pages = FrameLayout(this)
+        var currentTab = 0
+        lateinit var navigateToTab: (Int) -> Unit
+        var swipeStartX = 0f
+        var swipeStartY = 0f
+        val pages = object : FrameLayout(this) {
+            override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        swipeStartX = event.x
+                        swipeStartY = event.y
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = event.x - swipeStartX
+                        val dy = event.y - swipeStartY
+                        if (kotlin.math.abs(dx) > dp(64) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
+                            return true
+                        }
+                    }
+                }
+                return super.onInterceptTouchEvent(event)
+            }
+
+            override fun onTouchEvent(event: MotionEvent): Boolean {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_UP -> {
+                        val dx = event.x - swipeStartX
+                        if (kotlin.math.abs(dx) > dp(64)) {
+                            val next = (currentTab + if (dx < 0) 1 else -1).coerceIn(0, 2)
+                            if (next != currentTab) navigateToTab(next)
+                        }
+                        performClick()
+                        return true
+                    }
+                    MotionEvent.ACTION_CANCEL -> return true
+                }
+                return true
+            }
+
+            override fun performClick(): Boolean {
+                super.performClick()
+                return true
+            }
+        }
         shell.addView(pages, LinearLayout.LayoutParams(-1, 0, 1f))
         pages.addView(home, FrameLayout.LayoutParams(-1, -1))
         fun page(): Pair<android.widget.ScrollView, LinearLayout> {
@@ -576,10 +618,25 @@ class MainActivity : AppCompatActivity() {
         val names = listOf("Início","Atividade","Ajustes")
         val icons = listOf(R.drawable.ic_tab_home,R.drawable.ic_tab_activity,R.drawable.ic_tab_settings)
         fun select(index: Int) {
+            val previous = currentTab
+            val outgoing = when (previous) { 0 -> home; 1 -> activityScroll; else -> settingsScroll }
+            val incoming = when (index) { 0 -> home; 1 -> activityScroll; else -> settingsScroll }
+            currentTab = index
             prefs.edit().putInt("selected_tab",index).apply()
-            home.visibility=if(index==0) View.VISIBLE else View.GONE
-            activityScroll.visibility=if(index==1) View.VISIBLE else View.GONE
-            settingsScroll.visibility=if(index==2) View.VISIBLE else View.GONE
+            if (previous != index) {
+                outgoing.animate().cancel()
+                incoming.animate().cancel()
+                outgoing.visibility = View.GONE
+                incoming.visibility = View.VISIBLE
+                incoming.translationX = if (index > previous) dp(22).toFloat() else -dp(22).toFloat()
+                incoming.alpha = 0f
+                incoming.animate().translationX(0f).alpha(1f).setDuration(210L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            } else {
+                home.visibility=if(index==0) View.VISIBLE else View.GONE
+                activityScroll.visibility=if(index==1) View.VISIBLE else View.GONE
+                settingsScroll.visibility=if(index==2) View.VISIBLE else View.GONE
+            }
             tabs.forEachIndexed { i, tab ->
                 val c=if(i==index) accent else secondary
                 (tab.getChildAt(0) as ImageView).imageTintList=android.content.res.ColorStateList.valueOf(c)
@@ -587,6 +644,7 @@ class MainActivity : AppCompatActivity() {
             }
             if(index==1) { refreshDashboard(); usage.text=usageStats.text; history.text=historyText.text; diagnostics.text=diagnosticText.text }
         }
+        navigateToTab = { index -> select(index) }
         names.forEachIndexed { i, name ->
             val tab=LinearLayout(this).apply {
                 orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(2,dp(2),2,dp(2)); isClickable=true; isFocusable=true; minimumHeight=dp(52); clipChildren=false; clipToPadding=false
