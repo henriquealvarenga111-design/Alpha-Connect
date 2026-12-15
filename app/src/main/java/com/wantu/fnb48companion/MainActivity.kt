@@ -119,7 +119,7 @@ class MainActivity : AppCompatActivity() {
     private val requestNotificationPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (!granted) showAppMessage("Ative as notificações do Alpha Conect para receber avisos de atualização.", error = true)
+        if (!granted) showAppMessage("Ative as notificações do Alpha Connect para receber avisos de atualização.", error = true)
     }
 
     private fun scheduleUpdateChecks() {
@@ -221,7 +221,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.nowPlayingCard).setOnClickListener {
             if (!NotificationReaderService.isListenerEnabled(this)) {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                showAppMessage("Ative o acesso do Alpha Conect às notificações para identificar a mídia.", error = true)
+                showAppMessage("Ative o acesso do Alpha Connect às notificações para identificar a mídia.", error = true)
             } else {
                 refreshNowPlaying()
             }
@@ -262,7 +262,7 @@ class MainActivity : AppCompatActivity() {
             if (checked && !NotificationReaderService.isListenerEnabled(this)) {
                 button.isChecked = false
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                showAppMessage("Autorize o Alpha Conect em Acesso às notificações.", error = true)
+                showAppMessage("Autorize o Alpha Connect em Acesso às notificações.", error = true)
             } else {
                 prefs.edit().putBoolean("notif_reader_on", checked).apply()
                 speak(if (checked) "Leitor de notificações ativado" else "Leitor de notificações desativado")
@@ -529,7 +529,7 @@ class MainActivity : AppCompatActivity() {
         }
         val updateBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)) }
         updateBox.addView(TextView(this).apply {
-            text = "Mantenha o Alpha Conect atualizado"
+            text = "Mantenha o Alpha Connect atualizado"
             textSize = 15f; setTextColor(primary); setTypeface(null, android.graphics.Typeface.BOLD)
         })
         updateStatusView = TextView(this).apply {
@@ -954,7 +954,7 @@ class MainActivity : AppCompatActivity() {
         try {
             updateStatusView?.text = "Baixando atualização…"; updateDownloadButton?.isEnabled = false
             val request = DownloadManager.Request(Uri.parse(url)).apply {
-                setTitle("Alpha Conect"); setDescription("Baixando a atualização do aplicativo")
+                setTitle("Alpha Connect"); setDescription("Baixando a atualização do aplicativo")
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 setDestinationInExternalFilesDir(this@MainActivity, Environment.DIRECTORY_DOWNLOADS, "Alpha-Conect-update.apk")
                 setMimeType("application/vnd.android.package-archive")
@@ -966,7 +966,7 @@ class MainActivity : AppCompatActivity() {
     private fun installDownloadedUpdate() {
         if (updateDownloadId < 0L) return
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-            updateStatusView?.text = "Permita que o Alpha Conect instale atualizações e toque em Instalar atualização novamente."
+            updateStatusView?.text = "Permita que o Alpha Connect instale atualizações e toque em Instalar atualização novamente."
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             updateDownloadButton?.isEnabled = true; updateDownloadButton?.text = "Instalar atualização"; updateDownloadButton?.visibility = View.VISIBLE
             return
@@ -1411,26 +1411,58 @@ class MainActivity : AppCompatActivity() {
         if (isPlaybackActive(state.state) && state.lastPositionUpdateTime > 0L) {
             position += ((android.os.SystemClock.elapsedRealtime() - state.lastPositionUpdateTime) * state.playbackSpeed).toLong().coerceAtLeast(0L)
         }
+
         var index = -1
         for (i in lyricLines.indices) {
             if (lyricLines[i].first <= position) index = i else break
         }
-        if (index < 0 || index == activeLyricIndex) return
+
+        val previousIndex = activeLyricIndex
         activeLyricIndex = index
-        val accent = prefs.getInt("accent_custom", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }
-            ?: accentColor(prefs.getString("accent_color", "blue") ?: "blue")
+        val dimColor = android.graphics.Color.rgb(126, 132, 142)
+        val activeBaseColor = android.graphics.Color.rgb(105, 110, 120)
+        val activeFillColor = android.graphics.Color.WHITE
+
         lyricViews.forEachIndexed { i, view ->
-            val active = i == index
-            view.animate().cancel()
-            view.animate().alpha(if (active) 1f else 0.42f)
-                .scaleX(if (active) 1.035f else 1f).scaleY(if (active) 1.035f else 1f)
-                .setDuration(260L).start()
-            view.setTextColor(if (active) accent else if ((resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES)
-                android.graphics.Color.rgb(177, 185, 196) else android.graphics.Color.rgb(112, 120, 132))
+            if (i == index) {
+                val startMs = lyricLines[i].first
+                val nextMs = lyricLines.getOrNull(i + 1)?.first
+                val lineDuration = ((nextMs ?: (startMs + 3500L)) - startMs).coerceAtLeast(700L)
+                val progress = ((position - startMs).toFloat() / lineDuration.toFloat()).coerceIn(0f, 1f)
+                val line = lyricLines[i].second
+                val filledChars = (line.length * progress).toInt().coerceIn(0, line.length)
+                val styled = android.text.SpannableString(line)
+                if (filledChars > 0) {
+                    styled.setSpan(
+                        android.text.style.ForegroundColorSpan(activeFillColor),
+                        0, filledChars,
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                }
+                view.text = styled
+                view.setTextColor(activeBaseColor)
+                view.alpha = 1f
+                if (previousIndex != index) {
+                    view.animate().cancel()
+                    view.scaleX = 0.98f
+                    view.scaleY = 0.98f
+                    view.animate().scaleX(1.035f).scaleY(1.035f).setDuration(300L).start()
+                }
+            } else {
+                view.text = lyricLines[i].second
+                view.setTextColor(dimColor)
+                view.alpha = if (i < index) 0.58f else 0.34f
+                view.animate().cancel()
+                view.scaleX = 1f
+                view.scaleY = 1f
+            }
         }
-        val activeView = lyricViews[index]
-        val targetY = (activeView.top - (lyricsScroll.height - activeView.height) / 2).coerceAtLeast(0)
-        lyricsScroll.smoothScrollTo(0, targetY)
+
+        if (index >= 0 && previousIndex != index) {
+            val activeView = lyricViews[index]
+            val targetY = (activeView.top - (lyricsScroll.height - activeView.height) / 2).coerceAtLeast(0)
+            lyricsScroll.smoothScrollTo(0, targetY)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
