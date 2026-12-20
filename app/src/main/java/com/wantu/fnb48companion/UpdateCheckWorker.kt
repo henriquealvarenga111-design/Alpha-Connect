@@ -18,7 +18,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : Worker(con
     override fun doWork(): Result {
         var connection: HttpURLConnection? = null
         return try {
-            connection = URL("https://api.github.com/repos/henriquealvarenga111-design/fnb48-companion/releases/latest")
+            connection = URL("https://api.github.com/repos/henriquealvarenga111-design/Alpha-Connect/releases/latest")
                 .openConnection() as HttpURLConnection
             connection.requestMethod = "GET"
             connection.connectTimeout = 15000

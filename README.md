@@ -53,7 +53,7 @@ Alguns recursos dependem do suporte do aplicativo de música e do Android. A bar
 
 A versão mais recente do APK de teste é publicada automaticamente na página **Releases**:
 
-[Baixar a versão mais recente](https://github.com/henriquealvarenga111-design/fnb48-companion/releases/latest)
+[Baixar a versão mais recente](https://github.com/henriquealvarenga111-design/Alpha-Connect/releases/latest)
 
 ## Compilar
 

@@ -1079,7 +1079,7 @@ class MainActivity : AppCompatActivity() {
         Thread {
             var connection: HttpURLConnection? = null
             try {
-                connection = URL("https://api.github.com/repos/henriquealvarenga111-design/fnb48-companion/releases/latest").openConnection() as HttpURLConnection
+                connection = URL("https://api.github.com/repos/henriquealvarenga111-design/Alpha-Connect/releases/latest").openConnection() as HttpURLConnection
                 connection.requestMethod = "GET"
                 connection.connectTimeout = 15000
                 connection.readTimeout = 15000
@@ -1103,7 +1103,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 if (apkUrl == null && tag.isNotBlank()) {
-                    apkUrl = "https://github.com/henriquealvarenga111-design/fnb48-companion/releases/latest/download/Alpha-Conect-debug.apk"
+                    apkUrl = "https://github.com/henriquealvarenga111-design/Alpha-Connect/releases/latest/download/Alpha-Conect-debug.apk"
                 }
                 val info = packageManager.getPackageInfo(packageName, 0)
                 val currentCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
