@@ -707,27 +707,23 @@ class MainActivity : AppCompatActivity() {
         updateCard.addView(updateBox)
         section(settingsPage, "Aparência")
         fun addSwitch(title: String, desc: String, key: String, default: Boolean, themeSwitch: Boolean = false) {
-            val card = com.google.android.material.card.MaterialCardView(this).apply { radius=dp(20).toFloat(); cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=dp(1); strokeColor=stroke }
-            val box = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(12)) }
+            val card = com.google.android.material.card.MaterialCardView(this).apply { radius=dp(12).toFloat(); cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=0 }
+            val box = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(5),dp(16),dp(8)) }
             val sw = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
                 text=title; textSize=15f; setTextColor(primary); isChecked=prefs.getBoolean(key,default)
                 if(themeSwitch) { setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_moon,0,0,0); compoundDrawableTintList=android.content.res.ColorStateList.valueOf(primary) }
                 compoundDrawablePadding=dp(12)
+                minimumHeight=dp(44)
+                thumbTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+                trackTintList=android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(android.graphics.Color.rgb(52,199,89), stroke))
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
                     if (themeSwitch) {
                         val targetMode = if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
                         if (AppCompatDelegate.getDefaultNightMode() != targetMode) {
                             button.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
-                            // Fade the current screen out; the recreated Activity fades back in
-                            // from onCreate, avoiding the ineffective post-recreation transition.
-                            window.decorView.animate().cancel()
-                            window.decorView.animate().alpha(0f).setDuration(160L)
-                                .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
-                                .withEndAction {
-                                    prefs.edit().putBoolean("theme_transition_pending", true).apply()
-                                    AppCompatDelegate.setDefaultNightMode(targetMode)
-                                }.start()
+                            button.isEnabled = false
+                            AppCompatDelegate.setDefaultNightMode(targetMode)
                         }
                     }
                     if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
@@ -743,9 +739,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             box.addView(sw)
-            box.addView(TextView(this).apply { text=desc; textSize=13f; setTextColor(secondary) })
+            box.addView(TextView(this).apply { text=desc; textSize=11f; setTextColor(secondary) })
             card.addView(box)
-            settingsPage.addView(card, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(8) })
+            settingsPage.addView(card, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(2) })
         }
         addSwitch("Modo escuro","Interface escura para ambientes com pouca luz.","dark_mode",false,true)
         section(settingsPage, "Leitor de notificações")
