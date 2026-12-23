@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.FNB48" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:fontFamily">@font/sf_pro_display_black</item>
-        <item name="fontFamily">@font/sf_pro_display_black</item>
-        <item name="android:statusBarColor">?attr/colorSurface</item>
-        <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightStatusBar">true</item>
         <item name="android:fontFamily">sans-serif</item>
-        <item name="android:windowBackground">#F4F5F7</item>
-        <item name="android:colorAccent">#26384A</item>
-        <item name="colorSecondary">#26384A</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="fontFamily">sans-serif</item>
+        <item name="android:statusBarColor">@color/surface</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="colorSurface">@color/card</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorOnPrimary">@color/button_text</item>
+        <item name="colorSecondary">@color/accent</item>
+        <item name="colorOnSecondary">@color/button_text</item>
+        <item name="colorOutline">@color/card_stroke</item>
+        <item name="android:colorAccent">@color/accent</item>
     </style>
 </resources>

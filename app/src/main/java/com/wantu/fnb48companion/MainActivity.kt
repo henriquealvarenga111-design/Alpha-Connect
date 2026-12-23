@@ -28,7 +28,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.graphics.Typeface
 import android.widget.CompoundButton
 import android.widget.SeekBar
 import android.widget.TextView
@@ -53,7 +52,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.io.File
-import java.util.zip.GZIPInputStream
 
 class MainActivity : AppCompatActivity() {
     private lateinit var btStatus: TextView
@@ -104,7 +102,6 @@ class MainActivity : AppCompatActivity() {
     private var ttsReady = false
     private var receiverRegistered = false
     private val prefs by lazy { getSharedPreferences("fnb48", Context.MODE_PRIVATE) }
-    private var alphaConnectTypeface: Typeface? = null
     private var bluetoothAdapter: BluetoothAdapter? = null
     private var updateStatusView: TextView? = null
     private var updateDownloadButton: com.google.android.material.button.MaterialButton? = null
@@ -200,35 +197,10 @@ class MainActivity : AppCompatActivity() {
 
     // Applies the supplied SF Pro Display Black font to every app-owned text view,
     // including views created later (tabs, dialogs hosted in this window, and lyrics).
-    private fun installAlphaConnectTypeface() {
-        val fontFile = File(cacheDir, "sf_pro_display_black.ttf")
-        if (!fontFile.exists() || fontFile.length() < 1000L) {
-            resources.openRawResource(R.raw.sf_pro_display_black).use { raw ->
-                GZIPInputStream(raw).use { gzip ->
-                    fontFile.outputStream().use { output -> gzip.copyTo(output) }
-                }
-            }
-        }
-        val font = Typeface.createFromFile(fontFile)
-        alphaConnectTypeface = font
-        val root = window.decorView
-        fun applyFont(view: View) {
-            if (view is TextView && view.typeface != font) view.typeface = font
-            if (view is ViewGroup) {
-                for (index in 0 until view.childCount) applyFont(view.getChildAt(index))
-            }
-        }
-        applyFont(root)
-        root.viewTreeObserver.addOnGlobalLayoutListener {
-            if (!isFinishing && alphaConnectTypeface === font) applyFont(root)
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         AppCompatDelegate.setDefaultNightMode(if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        installAlphaConnectTypeface()
         if (prefs.getBoolean("theme_transition_pending", false)) {
             prefs.edit().remove("theme_transition_pending").apply()
             window.decorView.alpha = 0f
@@ -477,19 +449,22 @@ class MainActivity : AppCompatActivity() {
         val home = content.getChildAt(0) as View
         content.removeAllViews()
         val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val bg = if (dark) android.graphics.Color.rgb(16,19,24) else android.graphics.Color.rgb(244,245,247)
-        val surface = if (dark) android.graphics.Color.rgb(29,34,42) else android.graphics.Color.WHITE
-        val stroke = if (dark) android.graphics.Color.rgb(53,62,74) else android.graphics.Color.rgb(217,222,229)
-        val primary = if (dark) android.graphics.Color.rgb(239,243,248) else android.graphics.Color.rgb(23,33,43)
-        val secondary = if (dark) android.graphics.Color.rgb(166,178,192) else android.graphics.Color.rgb(83,97,113)
-        var accent = prefs.getInt("accent_custom", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE } ?: accentColor(prefs.getString("accent_color","blue") ?: "blue")
+        val bg = ContextCompat.getColor(this, R.color.surface)
+        val surface = ContextCompat.getColor(this, R.color.card)
+        val stroke = ContextCompat.getColor(this, R.color.card_stroke)
+        val primary = ContextCompat.getColor(this, R.color.text_primary)
+        val secondary = ContextCompat.getColor(this, R.color.text_secondary)
+        val neutral = ContextCompat.getColor(this, R.color.button_secondary)
+        val selectedSurface = ContextCompat.getColor(this, R.color.selected_surface)
+        var accent = prefs.getInt("accent_custom", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }
+            ?: accentColor(prefs.getString("accent_color", "blue") ?: "blue")
         val buttonColor = prefs.getInt("button_custom", accent)
-        btnPlayPause.backgroundTintList=android.content.res.ColorStateList.valueOf(buttonColor)
-        btnPlayPause.imageTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
-        btnPrevious.backgroundTintList=android.content.res.ColorStateList.valueOf(buttonColor)
-        btnNext.backgroundTintList=android.content.res.ColorStateList.valueOf(buttonColor)
-        btnPrevious.imageTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
-        btnNext.imageTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+
+        fun readableOn(color: Int): Int =
+            if (android.graphics.Color.luminance(color) < 0.179f) android.graphics.Color.WHITE
+            else android.graphics.Color.BLACK
+        fun readableAccent(color: Int, background: Int): Int =
+            if (androidx.core.graphics.ColorUtils.calculateContrast(color, background) >= 4.5) color else readableOn(background)
 
         fun hideCard(view: View) {
             var p = view.parent as? View
@@ -640,8 +615,8 @@ class MainActivity : AppCompatActivity() {
         shell.addView(pages, LinearLayout.LayoutParams(-1, 0, 1f))
         pages.addView(home, FrameLayout.LayoutParams(-1, -1))
         fun page(): Pair<android.widget.ScrollView, LinearLayout> {
-            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,26,24,28); setBackgroundColor(bg) }
-            val scroll = android.widget.ScrollView(this).apply { isFillViewport = true; visibility = View.GONE; setBackgroundColor(bg); addView(col, FrameLayout.LayoutParams(-1,-2)) }
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20),dp(24),dp(20),dp(24)); setBackgroundColor(bg) }
+            val scroll = android.widget.ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled=false; overScrollMode=View.OVER_SCROLL_NEVER; visibility = View.GONE; setBackgroundColor(bg); addView(col, FrameLayout.LayoutParams(-1,-2)) }
             pages.addView(scroll, FrameLayout.LayoutParams(-1,-1))
             return scroll to col
         }
@@ -650,15 +625,15 @@ class MainActivity : AppCompatActivity() {
         activityScrollView = activityScroll
         settingsScrollView = settingsScroll
         fun heading(parent: LinearLayout, title: String, sub: String) {
-            parent.addView(TextView(this).apply { text=title; textSize=28f; setTextColor(primary); setTypeface(null, android.graphics.Typeface.BOLD) })
-            parent.addView(TextView(this).apply { text=sub; textSize=14f; setTextColor(secondary); setPadding(0,6,0,20) })
+            parent.addView(TextView(this).apply { text=title; textSize=34f; letterSpacing=-0.035f; setTextColor(primary); typeface=android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) })
+            parent.addView(TextView(this).apply { text=sub; textSize=14f; setTextColor(secondary); setPadding(0,dp(6),0,dp(20)) })
         }
         fun section(parent: LinearLayout, title: String) {
-            parent.addView(TextView(this).apply { text=title.uppercase(Locale.ROOT); textSize=12f; letterSpacing=0.08f; setTextColor(secondary); setTypeface(null, android.graphics.Typeface.BOLD); setPadding(2,14,0,9) })
+            parent.addView(TextView(this).apply { text=title.uppercase(Locale.ROOT); textSize=12f; letterSpacing=0.08f; setTextColor(secondary); setTypeface(null, android.graphics.Typeface.BOLD); setPadding(dp(2),dp(20),0,dp(10)) })
         }
         fun infoCard(parent: LinearLayout, title: String, value: String): TextView {
             val card = com.google.android.material.card.MaterialCardView(this).apply {
-                radius=22f; cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=1; strokeColor=stroke
+                radius=dp(24).toFloat(); cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=dp(1); strokeColor=stroke
                 minimumHeight=dp(104)
             }
             val box = LinearLayout(this).apply {
@@ -670,11 +645,11 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(secondary); setTypeface(null, android.graphics.Typeface.BOLD)
             })
             val valueView = TextView(this).apply {
-                text=value; textSize=16f; setTextColor(primary); setPadding(0,dp(10),0,0)
-                setTypeface(null, android.graphics.Typeface.BOLD)
+                text=value; textSize=if(title=="Tempo conectado") 19f else 15f; setTextColor(primary); setPadding(0,dp(10),0,0); setLineSpacing(dp(4).toFloat(),1f)
+                typeface=android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             }
             box.addView(valueView); card.addView(box)
-            parent.addView(card, LinearLayout.LayoutParams(-1,dp(140)).apply { bottomMargin=dp(12) })
+            parent.addView(card, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(12) })
             return valueView
         }
         fun showPickerSheet(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
@@ -686,7 +661,7 @@ class MainActivity : AppCompatActivity() {
                 val chosen=index==selected
                 val item=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(14),0,dp(14),0); background=GradientDrawable().apply { setColor(if(chosen) (accent and 0x22ffffff) else surface); cornerRadius=dp(16).toFloat() }; isClickable=true; isFocusable=true }
                 item.addView(TextView(this).apply { text=option; textSize=16f; setTextColor(primary) },LinearLayout.LayoutParams(0,dp(54),1f))
-                item.addView(TextView(this).apply { text=if(chosen) "✓" else "○"; textSize=19f; gravity=Gravity.CENTER; setTextColor(if(chosen) accent else secondary) },LinearLayout.LayoutParams(dp(30),dp(54)))
+                item.addView(TextView(this).apply { text=if(chosen) "✓" else "○"; textSize=19f; gravity=Gravity.CENTER; setTextColor(if(chosen) readableAccent(accent,surface) else secondary) },LinearLayout.LayoutParams(dp(30),dp(54)))
                 item.setOnClickListener { onSelect(index); sheet.dismiss() }
                 root.addView(item,LinearLayout.LayoutParams(-1,dp(54)).apply { bottomMargin=dp(6) })
             }
@@ -703,9 +678,8 @@ class MainActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(-1,-2))
 
         heading(settingsPage, "Configurações", "Preferências do aplicativo e do leitor de notificações.")
-        section(settingsPage, "Atualizações")
         val updateCard = com.google.android.material.card.MaterialCardView(this).apply {
-            radius = 18f; cardElevation = 0f; setCardBackgroundColor(surface); strokeWidth = 1; strokeColor = stroke
+            radius = dp(20).toFloat(); cardElevation = 0f; setCardBackgroundColor(surface); strokeWidth = dp(1); strokeColor = stroke
         }
         val updateBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14)) }
         updateBox.addView(TextView(this).apply {
@@ -731,15 +705,14 @@ class MainActivity : AppCompatActivity() {
         }
         updateBox.addView(updateDownloadButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         updateCard.addView(updateBox)
-        settingsPage.addView(updateCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         section(settingsPage, "Aparência")
         fun addSwitch(title: String, desc: String, key: String, default: Boolean, themeSwitch: Boolean = false) {
-            val card = com.google.android.material.card.MaterialCardView(this).apply { radius=18f; cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=1; strokeColor=stroke }
-            val box = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,12,16,12) }
+            val card = com.google.android.material.card.MaterialCardView(this).apply { radius=dp(20).toFloat(); cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=dp(1); strokeColor=stroke }
+            val box = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(12)) }
             val sw = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
                 text=title; textSize=15f; setTextColor(primary); isChecked=prefs.getBoolean(key,default)
                 if(themeSwitch) { setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_moon,0,0,0); compoundDrawableTintList=android.content.res.ColorStateList.valueOf(primary) }
-                compoundDrawablePadding=12
+                compoundDrawablePadding=dp(12)
                 setOnCheckedChangeListener { button, checked ->
                     prefs.edit().putBoolean(key,checked).apply()
                     if (themeSwitch) {
@@ -770,15 +743,15 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             box.addView(sw)
-            box.addView(TextView(this).apply { text=desc; textSize=12f; setTextColor(secondary) })
+            box.addView(TextView(this).apply { text=desc; textSize=13f; setTextColor(secondary) })
             card.addView(box)
-            settingsPage.addView(card, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
+            settingsPage.addView(card, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(8) })
         }
         addSwitch("Modo escuro","Interface escura para ambientes com pouca luz.","dark_mode",false,true)
         section(settingsPage, "Leitor de notificações")
         addSwitch("Leitor de notificações","Lê notificações quando o áudio Bluetooth está ativo.","notif_reader_on",false)
-        val muteCard = com.google.android.material.card.MaterialCardView(this).apply { radius=18f; cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=1; strokeColor=stroke }
-        val muteBox = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,12,16,12) }
+        val muteCard = com.google.android.material.card.MaterialCardView(this).apply { radius=dp(20).toFloat(); cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=dp(1); strokeColor=stroke }
+        val muteBox = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(12)) }
         val muteLabels = listOf("15 minutos","30 minutos","1 hora","2 horas","4 horas","Até reativar")
         val muteMinutes = listOf(15L,30L,60L,120L,240L,0L)
         val muteIndex = prefs.getInt("mute_duration_index",1).coerceIn(0,5)
@@ -787,7 +760,7 @@ class MainActivity : AppCompatActivity() {
             isChecked=prefs.getLong("reader_muted_until",0L)>System.currentTimeMillis()
         }
         val durationButton = com.google.android.material.button.MaterialButton(this).apply {
-            isAllCaps=false; text="Duração: "+muteLabels[muteIndex]; setCompoundDrawablesWithIntrinsicBounds(0,0,android.R.drawable.arrow_down_float,0); compoundDrawablePadding=10
+            isAllCaps=false; text="Duração: "+muteLabels[muteIndex]; setCompoundDrawablesWithIntrinsicBounds(0,0,android.R.drawable.arrow_down_float,0); compoundDrawablePadding=dp(10)
             setOnClickListener {
                 showPickerSheet("Silenciar por",muteLabels,prefs.getInt("mute_duration_index",1).coerceIn(0,5)) { which ->
                     prefs.edit().putInt("mute_duration_index",which).apply()
@@ -805,19 +778,19 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putLong("reader_muted_until",if(!checked) 0L else if(mins==0L) Long.MAX_VALUE else System.currentTimeMillis()+mins*60000L).apply()
         }
         muteBox.addView(muteSwitch); muteBox.addView(durationButton)
-        muteBox.addView(TextView(this).apply { text="O leitor volta automaticamente ao fim do período escolhido."; textSize=12f; setTextColor(secondary) })
+        muteBox.addView(TextView(this).apply { text="O leitor volta automaticamente ao fim do período escolhido."; textSize=13f; setTextColor(secondary) })
         muteCard.addView(muteBox)
-        settingsPage.addView(muteCard,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
+        settingsPage.addView(muteCard,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(8) })
         addSwitch("Anunciar nome do aplicativo","Informa de qual aplicativo veio a notificação.","reader_announce_app",true)
         addSwitch("Ler conteúdo da mensagem","Inclui o texto da mensagem na leitura.","reader_announce_message",true)
         addSwitch("Ignorar cartões de música","Filtra notificações de reprodução e controles de mídia.","ignore_media_notifications",true)
         addSwitch("Aviso por voz ao conectar","Fala ao conectar; a desconexão permanece silenciosa.","connection_voice_alerts",true)
 
-        val speedCard=com.google.android.material.card.MaterialCardView(this).apply { radius=18f; cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=1; strokeColor=stroke }
-        val speedBox=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(16,14,16,12) }
+        val speedCard=com.google.android.material.card.MaterialCardView(this).apply { radius=dp(20).toFloat(); cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=dp(1); strokeColor=stroke }
+        val speedBox=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(14),dp(16),dp(12)) }
         val speedValue=TextView(this).apply { text="Velocidade da fala · "+String.format(Locale.getDefault(),"%.1fx",prefs.getInt("reader_speed",10)/10f); textSize=15f; setTextColor(primary); setTypeface(null,android.graphics.Typeface.BOLD) }
         speedBox.addView(speedValue)
-        speedBox.addView(TextView(this).apply { text="Ajuste a velocidade em que as mensagens são lidas."; textSize=12f; setTextColor(secondary); setPadding(0,4,0,4) })
+        speedBox.addView(TextView(this).apply { text="Ajuste a velocidade em que as mensagens são lidas."; textSize=12f; setTextColor(secondary); setPadding(0,dp(4),0,dp(4)) })
         val speedSeek=SeekBar(this).apply {
             max=100
             progress=(prefs.getInt("reader_speed",10).coerceIn(5,15)-5)*10
@@ -839,7 +812,7 @@ class MainActivity : AppCompatActivity() {
                     val rate=5+(p/10)
                     prefs.edit().putInt("reader_speed",rate).apply()
                     speedValue.text="Velocidade da fala · "+String.format(Locale.getDefault(),"%.1fx",rate/10f)
-                    if (::speechRate.isInitialized) speechRate.progress=p*10
+                    if (::speechRate.isInitialized) speechRate.progress=p
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
@@ -849,11 +822,11 @@ class MainActivity : AppCompatActivity() {
         speedBox.addView(LinearLayout(this).apply {
             orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL
             addView(TextView(this@MainActivity).apply { text="0,5x"; textSize=11f; setTextColor(secondary); gravity=Gravity.START },LinearLayout.LayoutParams(0,dp(22),1f))
-            addView(TextView(this@MainActivity).apply { text="1,0x"; textSize=12f; setTextColor(accent); setTypeface(null,android.graphics.Typeface.BOLD); gravity=Gravity.CENTER },LinearLayout.LayoutParams(0,dp(22),1f))
+            addView(TextView(this@MainActivity).apply { text="1,0x"; textSize=12f; setTextColor(secondary); setTypeface(null,android.graphics.Typeface.BOLD); gravity=Gravity.CENTER },LinearLayout.LayoutParams(0,dp(22),1f))
             addView(TextView(this@MainActivity).apply { text="1,5x"; textSize=11f; setTextColor(secondary); gravity=Gravity.END },LinearLayout.LayoutParams(0,dp(22),1f))
         })
         speedCard.addView(speedBox)
-        settingsPage.addView(speedCard,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
+        settingsPage.addView(speedCard,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(8) })
         section(settingsPage, "Personalização")
         val tabs = mutableListOf<LinearLayout>()
         val palette = listOf(
@@ -861,43 +834,54 @@ class MainActivity : AppCompatActivity() {
             "Rosa" to "pink", "Turquesa" to "teal", "Vermelho" to "red", "Amarelo" to "yellow",
             "Índigo" to "indigo", "Ciano" to "cyan", "Coral" to "coral", "Grafite" to "graphite"
         )
-        fun applyAccent(color: Int) {
-            accent=color
-            prefs.edit().putInt("accent_custom",color).apply()
-            speedSeek.progressTintList=android.content.res.ColorStateList.valueOf(color)
-            speedSeek.thumbTintList=android.content.res.ColorStateList.valueOf(color)
-            tabs.forEachIndexed { i, tab ->
-                val c=if(i==prefs.getInt("selected_tab",0)) color else secondary
-                (tab.getChildAt(0) as ImageView).imageTintList=android.content.res.ColorStateList.valueOf(c)
-                (tab.getChildAt(1) as TextView).setTextColor(c)
-            }
+        fun styleTab(tab: LinearLayout, selected: Boolean) {
+            val icon = tab.getChildAt(0) as ImageView
+            val label = tab.getChildAt(1) as TextView
+            val ink = if (selected) readableAccent(accent, selectedSurface) else secondary
+            icon.background = if (selected) GradientDrawable().apply {
+                cornerRadius=dp(18).toFloat(); setColor(selectedSurface)
+            } else null
+            icon.imageTintList=android.content.res.ColorStateList.valueOf(ink)
+            label.setTextColor(if(selected) primary else secondary)
+            tab.isSelected=selected
         }
-        fun applyButtonColor(color: Int) {
-            prefs.edit().putInt("button_custom", color).apply()
-            val foreground = if (android.graphics.Color.luminance(color) < 0.48f) android.graphics.Color.WHITE
-                else android.graphics.Color.rgb(22, 28, 36)
+        fun applyButtonColor(color: Int, persist: Boolean = true) {
+            if (persist) prefs.edit().putInt("button_custom", color).apply()
+            val custom = prefs.contains("button_custom")
+            val active = if (custom) color else accent
+            val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+            val track = android.content.res.ColorStateList(states, intArrayOf(active, stroke))
+            val thumb = android.content.res.ColorStateList(states, intArrayOf(readableOn(active), secondary))
             fun tintTree(view: View) {
                 when (view) {
                     is com.google.android.material.button.MaterialButton -> {
-                        view.backgroundTintList = android.content.res.ColorStateList.valueOf(color)
+                        val fill = if (custom) color else neutral
+                        val foreground = if(custom) readableOn(fill) else primary
+                        view.backgroundTintList = android.content.res.ColorStateList.valueOf(fill)
                         view.setTextColor(foreground)
                         view.iconTint = android.content.res.ColorStateList.valueOf(foreground)
+                        view.cornerRadius=dp(16)
+                        view.minHeight=dp(48)
+                        view.isAllCaps=false
+                        view.typeface=android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                     }
                     is ImageButton -> {
-                        view.backgroundTintList = android.content.res.ColorStateList.valueOf(color)
-                        view.imageTintList = android.content.res.ColorStateList.valueOf(foreground)
-                    }
-                    is android.widget.Button -> {
-                        view.backgroundTintList = android.content.res.ColorStateList.valueOf(color)
-                        view.setTextColor(foreground)
+                        val fill = if (view === btnPlayPause || custom) active else neutral
+                        view.backgroundTintList = android.content.res.ColorStateList.valueOf(fill)
+                        view.imageTintList = android.content.res.ColorStateList.valueOf(if (view === btnPlayPause || custom) readableOn(fill) else primary)
                     }
                     is com.google.android.material.materialswitch.MaterialSwitch -> {
-                        view.thumbTintList = android.content.res.ColorStateList.valueOf(color)
-                        view.trackTintList = android.content.res.ColorStateList.valueOf((color and 0x00ffffff) or 0x55000000)
+                        view.thumbTintList = thumb
+                        view.trackTintList = track
+                    }
+                    is android.widget.Button -> {
+                        val fill = if(custom) color else neutral
+                        view.backgroundTintList = android.content.res.ColorStateList.valueOf(fill)
+                        view.setTextColor(if(custom) readableOn(fill) else primary)
                     }
                     is SeekBar -> {
-                        view.progressTintList = android.content.res.ColorStateList.valueOf(color)
-                        view.thumbTintList = android.content.res.ColorStateList.valueOf(color)
+                        view.progressTintList = android.content.res.ColorStateList.valueOf(active)
+                        view.thumbTintList = android.content.res.ColorStateList.valueOf(active)
                     }
                 }
                 if (view is android.view.ViewGroup) {
@@ -905,6 +889,14 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             tintTree(shell)
+        }
+        fun applyAccent(color: Int) {
+            accent=color
+            prefs.edit().putInt("accent_custom",color).apply()
+            applyButtonColor(prefs.getInt("button_custom",color), persist = false)
+            tabs.forEachIndexed { i, tab ->
+                styleTab(tab, i==currentTab)
+            }
         }
         settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
             text="Cores prontas"; isAllCaps=false
@@ -977,9 +969,18 @@ class MainActivity : AppCompatActivity() {
                 sheet.setContentView(body); sheet.show()
             }
         },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
+        settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
+            text="Restaurar cores padrão"; isAllCaps=false
+            setOnClickListener {
+                prefs.edit().remove("accent_custom").remove("button_custom").putString("accent_color","blue").apply()
+                accent=accentColor("blue")
+                applyButtonColor(accent, persist=false)
+                tabs.forEachIndexed { i, tab -> styleTab(tab, i==currentTab) }
+            }
+        },LinearLayout.LayoutParams(-1,-2))
         section(settingsPage, "Conexão e manutenção")
         fun action(label: String, callback: () -> Unit) {
-            settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply { text=label; isAllCaps=false; setOnClickListener { callback() } }, LinearLayout.LayoutParams(-1,-2).apply { topMargin=6 })
+            settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply { text=label; isAllCaps=false; setOnClickListener { callback() } }, LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(6) })
         }
         val accessButton = com.google.android.material.button.MaterialButton(this).apply {
             text="Permissão de acesso às notificações"; isAllCaps=false
@@ -989,16 +990,18 @@ class MainActivity : AppCompatActivity() {
         notificationAccessAction = accessButton
         settingsPage.addView(accessButton,LinearLayout.LayoutParams(-1,-2))
         action("Abrir configurações de Bluetooth") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-        val nav = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(surface); elevation=12f; setPadding(0,dp(3),0,dp(3)); minimumHeight=dp(58); clipChildren=false; clipToPadding=false }
+        section(settingsPage, "Atualizações")
+        settingsPage.addView(updateCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        val nav = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER; setBackgroundColor(surface); elevation=dp(3).toFloat(); setPadding(dp(10),dp(6),dp(10),dp(6)); minimumHeight=dp(72); clipChildren=false; clipToPadding=false }
         window.navigationBarColor=surface
         if(android.os.Build.VERSION.SDK_INT>=26) {
             @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = if(dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility = if(dark) 0 else (View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)
         }
         ViewCompat.setOnApplyWindowInsetsListener(nav) { view, insets ->
             val bottom=insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            view.setPadding(0,dp(3),0,bottom+dp(3))
-            view.layoutParams=view.layoutParams.apply { height=dp(58)+bottom }
+            view.setPadding(dp(10),dp(6),dp(10),bottom+dp(6))
+            view.layoutParams=view.layoutParams.apply { height=dp(72)+bottom }
             insets
         }
         val names = listOf("Início","Atividade","Ajustes")
@@ -1031,44 +1034,32 @@ class MainActivity : AppCompatActivity() {
                 settingsScroll.visibility=if(index==2) View.VISIBLE else View.GONE
             }
             tabs.forEachIndexed { i, tab ->
-                val c=if(i==index) accent else secondary
-                (tab.getChildAt(0) as ImageView).imageTintList=android.content.res.ColorStateList.valueOf(c)
-                (tab.getChildAt(1) as TextView).setTextColor(c)
+                styleTab(tab,i==index)
             }
             if(index==1) { refreshDashboard(); usage.text=usageStats.text; history.text=historyText.text; diagnostics.text=diagnosticText.text }
         }
         navigateToTab = { index -> select(index) }
         names.forEachIndexed { i, name ->
             val tab=LinearLayout(this).apply {
-                orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(2,dp(2),2,dp(2)); isClickable=true; isFocusable=true; minimumHeight=dp(52); clipChildren=false; clipToPadding=false
+                orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(dp(2),dp(2),dp(2),dp(2)); isClickable=true; isFocusable=true; minimumHeight=dp(58); clipChildren=false; clipToPadding=false
                 addView(ImageView(this@MainActivity).apply {
                     setImageResource(icons[i]); imageTintList=android.content.res.ColorStateList.valueOf(secondary)
-                    scaleType=ImageView.ScaleType.FIT_CENTER
-                },LinearLayout.LayoutParams(dp(24),dp(24)).apply { gravity=Gravity.CENTER; bottomMargin=dp(3) })
-                addView(TextView(this@MainActivity).apply { text=name; textSize=11f; gravity=Gravity.CENTER; setTypeface(null,android.graphics.Typeface.BOLD); setTextColor(secondary); includeFontPadding=false; maxLines=1 },LinearLayout.LayoutParams(-1,dp(17)))
+                    scaleType=ImageView.ScaleType.FIT_CENTER; setPadding(dp(19),dp(5),dp(19),dp(5)); importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                },LinearLayout.LayoutParams(dp(62),dp(34)).apply { gravity=Gravity.CENTER; bottomMargin=dp(3) })
+                addView(TextView(this@MainActivity).apply { text=name; textSize=12f; gravity=Gravity.CENTER; typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL); setTextColor(secondary); includeFontPadding=false; maxLines=1 },LinearLayout.LayoutParams(-1,-2))
                 setOnClickListener { select(i) }
             }
             tabs.add(tab); nav.addView(tab,LinearLayout.LayoutParams(0,-1,1f))
         }
-        shell.addView(nav,LinearLayout.LayoutParams(-1,dp(58)))
+        shell.addView(nav,LinearLayout.LayoutParams(-1,dp(72)))
         content.addView(shell)
         select(currentTab)
         if (savedInstanceState != null) {
             activityScroll.post { activityScroll.scrollTo(0, savedInstanceState.getInt("ui_activity_scroll_y", 0)) }
             settingsScroll.post { settingsScroll.scrollTo(0, savedInstanceState.getInt("ui_settings_scroll_y", 0)) }
         }
-        // Garante contraste consistente: no tema escuro, os textos da interface ficam claros.
-        if (dark) {
-            fun makeDarkTextReadable(view: View) {
-                if (view is TextView) view.setTextColor(android.graphics.Color.WHITE)
-                if (view is android.view.ViewGroup) {
-                    for (index in 0 until view.childCount) makeDarkTextReadable(view.getChildAt(index))
-                }
-            }
-            makeDarkTextReadable(shell)
-        }
-        // Reaplica a personalização salva a todos os controles em cada abertura da tela.
-        applyButtonColor(buttonColor)
+        // Keep the semantic light/dark colors and only restore explicit button preferences.
+        applyButtonColor(buttonColor, persist = false)
     }
 
     private fun checkForAppUpdates(button: View?, status: TextView?) {
@@ -1183,7 +1174,7 @@ class MainActivity : AppCompatActivity() {
         "cyan" -> android.graphics.Color.rgb(0,151,167)
         "coral" -> android.graphics.Color.rgb(239,108,91)
         "graphite" -> android.graphics.Color.rgb(85,95,105)
-        else -> android.graphics.Color.rgb(75,112,150)
+        else -> ContextCompat.getColor(this, R.color.accent)
     }
 
     private fun updateSpeechRateLabel() {
@@ -1584,12 +1575,12 @@ class MainActivity : AppCompatActivity() {
             val view = TextView(this).apply {
                 text = line
                 textSize = 19f
-                setTextColor(android.graphics.Color.GRAY)
+                setTextColor(ContextCompat.getColor(this@MainActivity,R.color.text_secondary))
                 gravity = Gravity.CENTER
                 setPadding(dp(12), dp(13), dp(12), dp(13))
                 setLineSpacing(dp(3).toFloat(), 1f)
                 setTypeface(null, android.graphics.Typeface.BOLD)
-                alpha = 0.48f
+                alpha = 1f
             }
             lyricsContainer.addView(view, LinearLayout.LayoutParams(-1, -2))
             lyricViews.add(view)
@@ -1629,8 +1620,8 @@ class MainActivity : AppCompatActivity() {
         // The sung portion must always have strong contrast: white on dark surfaces,
         // near-black on light surfaces. The unsung portion remains softly muted.
         val activeFillColor = if (darkMode) android.graphics.Color.WHITE else android.graphics.Color.rgb(23, 33, 43)
-        val dimColor = if (darkMode) android.graphics.Color.rgb(126, 132, 142) else android.graphics.Color.rgb(164, 171, 180)
-        val activeBaseColor = if (darkMode) android.graphics.Color.rgb(105, 110, 120) else android.graphics.Color.rgb(190, 196, 204)
+        val dimColor = ContextCompat.getColor(this, R.color.text_secondary)
+        val activeBaseColor = dimColor
 
         lyricViews.forEachIndexed { i, view ->
             // A TextView may wrap one lyric into multiple visual rows. Never leave
@@ -1668,12 +1659,12 @@ class MainActivity : AppCompatActivity() {
                 i < index -> {
                     view.paint.shader = null
                     view.setTextColor(dimColor)
-                    view.alpha = 0.62f
+                    view.alpha = 1f
                 }
                 else -> {
                     view.paint.shader = null
                     view.setTextColor(dimColor)
-                    view.alpha = 0.34f
+                    view.alpha = 1f
                 }
             }
         }

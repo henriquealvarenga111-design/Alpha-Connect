@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="surface">#101318</color>
-    <color name="card">#1D222A</color>
-    <color name="card_stroke">#353E4A</color>
-    <color name="accent">#4B7096</color>
-    <color name="button_secondary">#303946</color>
-    <color name="button_text">#FFFFFF</color>
-    <color name="text_primary">#EFF3F8</color>
-    <color name="text_secondary">#A6B2C0</color>
-    <color name="launcher_bg">#101318</color>
+    <color name="surface">#111317</color>
+    <color name="card">#1D2128</color>
+    <color name="card_stroke">#373E49</color>
+    <color name="accent">#A9BFFF</color>
+    <color name="button_secondary">#292F39</color>
+    <color name="button_text">#18223C</color>
+    <color name="text_primary">#F0F2F6</color>
+    <color name="text_secondary">#B5BFCD</color>
+    <color name="launcher_bg">#111317</color>
+    <color name="selected_surface">#2B3857</color>
 </resources>
