@@ -197,18 +197,15 @@ class MainActivity : AppCompatActivity() {
 
     // Applies the supplied SF Pro Display Black font to every app-owned text view,
     // including views created later (tabs, dialogs hosted in this window, and lyrics).
+    private class ThemeFrame(var bitmap: android.graphics.Bitmap? = null)
+    private val previousFrame = ThemeFrame()
+    override fun onRetainCustomNonConfigurationInstance(): Any? = previousFrame
+
     override fun onCreate(savedInstanceState: Bundle?) {
         AppCompatDelegate.setDefaultNightMode(if (getSharedPreferences("fnb48", Context.MODE_PRIVATE).getBoolean("dark_mode", false)) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        if (prefs.getBoolean("theme_transition_pending", false)) {
-            prefs.edit().remove("theme_transition_pending").apply()
-            window.decorView.alpha = 0f
-            window.decorView.post {
-                window.decorView.animate().alpha(1f).setDuration(280L)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-            }
-        }
+
         btStatus = findViewById(R.id.btStatus)
         lastSeenText = findViewById(R.id.lastSeenText)
         connectionDetails = findViewById(R.id.connectionDetails)
@@ -477,6 +474,18 @@ class MainActivity : AppCompatActivity() {
         hideCard(usageStats)
         hideCard(btnDiagnostics)
 
+        val album = nowPlayingArt.parent as LinearLayout
+        album.orientation = LinearLayout.VERTICAL
+        album.gravity = Gravity.CENTER_HORIZONTAL
+        (album.parent as LinearLayout).getChildAt(0).visibility = View.GONE
+        val side = dp((resources.configuration.screenWidthDp * .44f).toInt().coerceIn(120,190))
+        nowPlayingArt.layoutParams = LinearLayout.LayoutParams(side,side)
+        album.getChildAt(1).apply {
+            layoutParams = LinearLayout.LayoutParams(-1,-2)
+            setPaddingRelative(0,dp(16),0,0)
+        }
+        nowPlayingTitle.gravity = Gravity.CENTER
+        nowPlayingArtist.gravity = Gravity.CENTER
         val shell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         var currentTab = if (savedInstanceState != null) savedInstanceState.getInt("ui_selected_tab", 0).coerceIn(0, 2) else 0
         activeTabIndex = currentTab
@@ -677,7 +686,8 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { refreshDashboard(); runDiagnostics(); usage.text=usageStats.text; history.text=historyText.text; diagnostics.text=diagnosticText.text }
         }, LinearLayout.LayoutParams(-1,-2))
 
-        heading(settingsPage, "Configurações", "Preferências do aplicativo e do leitor de notificações.")
+        heading(settingsPage, "Ajustes", "")
+        settingsPage.getChildAt(1).visibility = View.GONE
         val updateCard = com.google.android.material.card.MaterialCardView(this).apply {
             radius = dp(20).toFloat(); cardElevation = 0f; setCardBackgroundColor(surface); strokeWidth = dp(1); strokeColor = stroke
         }
@@ -706,48 +716,71 @@ class MainActivity : AppCompatActivity() {
         updateBox.addView(updateDownloadButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         updateCard.addView(updateBox)
         section(settingsPage, "Aparência")
-        fun addSwitch(title: String, desc: String, key: String, default: Boolean, themeSwitch: Boolean = false) {
-            val card = com.google.android.material.card.MaterialCardView(this).apply { radius=dp(12).toFloat(); cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=0 }
-            val box = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(5),dp(16),dp(8)) }
-            val sw = com.google.android.material.materialswitch.MaterialSwitch(this).apply {
-                text=title; textSize=15f; setTextColor(primary); isChecked=prefs.getBoolean(key,default)
-                if(themeSwitch) { setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_moon,0,0,0); compoundDrawableTintList=android.content.res.ColorStateList.valueOf(primary) }
-                compoundDrawablePadding=dp(12)
-                minimumHeight=dp(44)
-                thumbTintList=android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
-                trackTintList=android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(android.graphics.Color.rgb(52,199,89), stroke))
-                setOnCheckedChangeListener { button, checked ->
-                    prefs.edit().putBoolean(key,checked).apply()
-                    if (themeSwitch) {
-                        val targetMode = if (checked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-                        if (AppCompatDelegate.getDefaultNightMode() != targetMode) {
-                            button.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
-                            button.isEnabled = false
-                            AppCompatDelegate.setDefaultNightMode(targetMode)
-                        }
-                    }
-                    if (key=="notif_reader_on" && checked && !NotificationReaderService.isListenerEnabled(this@MainActivity)) {
-                        button.isChecked=false; prefs.edit().putBoolean(key,false).apply()
-                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                        showAppMessage("Autorize o acesso às notificações.", error = true)
-                    } else if (key=="notif_reader_on") {
-                        playReaderToggleSound(checked)
-                    }
-                    if (key=="notif_reader_on" && ::toggleNotifReader.isInitialized) toggleNotifReader.isChecked=button.isChecked
-                    if (key=="reader_announce_app" && ::checkReadApp.isInitialized) checkReadApp.isChecked=checked
-                    if (key=="reader_announce_message" && ::checkReadMessage.isInitialized) checkReadMessage.isChecked=checked
-                }
-            }
-            box.addView(sw)
-            box.addView(TextView(this).apply { text=desc; textSize=11f; setTextColor(secondary) })
-            card.addView(box)
-            settingsPage.addView(card, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(2) })
+        fun group(): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { cornerRadius=dp(19).toFloat(); setColor(surface) }
+            clipToOutline = true
+            showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+            dividerDrawable = GradientDrawable().apply { setColor(stroke); setSize(1,1) }
+            dividerPadding = dp(16)
+            settingsPage.addView(this,LinearLayout.LayoutParams(-1,-2))
         }
-        addSwitch("Modo escuro","Interface escura para ambientes com pouca luz.","dark_mode",false,true)
-        section(settingsPage, "Leitor de notificações")
-        addSwitch("Leitor de notificações","Lê notificações quando o áudio Bluetooth está ativo.","notif_reader_on",false)
-        val muteCard = com.google.android.material.card.MaterialCardView(this).apply { radius=dp(20).toFloat(); cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=dp(1); strokeColor=stroke }
-        val muteBox = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(12),dp(16),dp(12)) }
+        var rows = group()
+        fun row(sw: CompoundButton, title:String) {
+            (sw.parent as? ViewGroup)?.removeView(sw)
+            sw.text = title
+            sw.textSize = 16f
+            sw.minimumHeight = dp(56)
+            sw.setTextColor(primary)
+            sw.setPaddingRelative(dp(16),dp(6),dp(16),dp(6))
+            sw.isSaveEnabled = false
+            sw.setOnTouchListener { v,e ->
+                if(e.actionMasked == MotionEvent.ACTION_DOWN && e.x >= v.width-dp(80))
+                    v.parent.requestDisallowInterceptTouchEvent(true)
+                false
+            }
+            rows.addView(sw,LinearLayout.LayoutParams(-1,-2))
+        }
+        val themeToggle = com.google.android.material.materialswitch.MaterialSwitch(this)
+        themeToggle.isChecked = dark
+        themeToggle.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_moon,0,0,0)
+        themeToggle.compoundDrawableTintList = android.content.res.ColorStateList.valueOf(primary)
+        themeToggle.compoundDrawablePadding = dp(12)
+        row(themeToggle,"Modo escuro")
+        val changeTheme = Runnable {
+            if (!isFinishing && !isDestroyed && themeToggle.isChecked != dark) {
+                prefs.edit().putBoolean("dark_mode",themeToggle.isChecked).apply()
+                if(shell.width>1 && shell.height>1) {
+                    previousFrame.bitmap = android.graphics.Bitmap.createBitmap(shell.width/2,shell.height/2,android.graphics.Bitmap.Config.ARGB_8888).also {
+                        val canvas = android.graphics.Canvas(it)
+                        canvas.scale(.5f,.5f)
+                        shell.draw(canvas)
+                    }
+                }
+                AppCompatDelegate.setDefaultNightMode(if(themeToggle.isChecked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
+            }
+        }
+        themeToggle.setOnCheckedChangeListener { button,_ ->
+            button.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+            button.removeCallbacks(changeTheme)
+            button.postDelayed(changeTheme,260L)
+        }
+        section(settingsPage,"Leitor de notificações")
+        rows = group()
+        row(toggleNotifReader,"Leitura via Bluetooth")
+        row(checkReadApp,"Anunciar aplicativo")
+        row(checkReadMessage,"Ler mensagem")
+        fun preference(title:String,key:String) {
+            val sw = com.google.android.material.materialswitch.MaterialSwitch(this)
+            sw.isChecked = prefs.getBoolean(key,true)
+            sw.setOnCheckedChangeListener { _,value -> prefs.edit().putBoolean(key,value).apply() }
+            row(sw,title)
+        }
+        preference("Ignorar mídia","ignore_media_notifications")
+        preference("Avisar ao conectar","connection_voice_alerts")
+        section(settingsPage,"Pausa")
+        rows = group()
+
         val muteLabels = listOf("15 minutos","30 minutos","1 hora","2 horas","4 horas","Até reativar")
         val muteMinutes = listOf(15L,30L,60L,120L,240L,0L)
         val muteIndex = prefs.getInt("mute_duration_index",1).coerceIn(0,5)
@@ -773,14 +806,9 @@ class MainActivity : AppCompatActivity() {
             val mins=muteMinutes[idx]
             prefs.edit().putLong("reader_muted_until",if(!checked) 0L else if(mins==0L) Long.MAX_VALUE else System.currentTimeMillis()+mins*60000L).apply()
         }
-        muteBox.addView(muteSwitch); muteBox.addView(durationButton)
-        muteBox.addView(TextView(this).apply { text="O leitor volta automaticamente ao fim do período escolhido."; textSize=13f; setTextColor(secondary) })
-        muteCard.addView(muteBox)
-        settingsPage.addView(muteCard,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(8) })
-        addSwitch("Anunciar nome do aplicativo","Informa de qual aplicativo veio a notificação.","reader_announce_app",true)
-        addSwitch("Ler conteúdo da mensagem","Inclui o texto da mensagem na leitura.","reader_announce_message",true)
-        addSwitch("Ignorar cartões de música","Filtra notificações de reprodução e controles de mídia.","ignore_media_notifications",true)
-        addSwitch("Aviso por voz ao conectar","Fala ao conectar; a desconexão permanece silenciosa.","connection_voice_alerts",true)
+        row(muteSwitch,"Silenciar leitor")
+        rows.addView(durationButton,LinearLayout.LayoutParams(-1,-2))
+        section(settingsPage,"Voz")
 
         val speedCard=com.google.android.material.card.MaterialCardView(this).apply { radius=dp(20).toFloat(); cardElevation=0f; setCardBackgroundColor(surface); strokeWidth=dp(1); strokeColor=stroke }
         val speedBox=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(14),dp(16),dp(12)) }
@@ -803,6 +831,10 @@ class MainActivity : AppCompatActivity() {
             }
             thumb=ContextCompat.getDrawable(this@MainActivity,R.drawable.speech_slider_thumb)
             thumbTintList=android.content.res.ColorStateList.valueOf(accent)
+            setOnTouchListener { v,e ->
+                if(e.actionMasked == MotionEvent.ACTION_DOWN) v.parent.requestDisallowInterceptTouchEvent(true)
+                false
+            }
             setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
                     val rate=5+(p/10)
@@ -824,6 +856,7 @@ class MainActivity : AppCompatActivity() {
         speedCard.addView(speedBox)
         settingsPage.addView(speedCard,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(8) })
         section(settingsPage, "Personalização")
+        rows = group()
         val tabs = mutableListOf<LinearLayout>()
         val palette = listOf(
             "Azul" to "blue", "Verde" to "green", "Roxo" to "purple", "Laranja" to "orange",
@@ -834,7 +867,7 @@ class MainActivity : AppCompatActivity() {
             val icon = tab.getChildAt(0) as ImageView
             val label = tab.getChildAt(1) as TextView
             val ink = if (selected) readableAccent(accent, selectedSurface) else secondary
-            icon.background = if (selected) GradientDrawable().apply {
+            tab.background = if (selected) GradientDrawable().apply {
                 cornerRadius=dp(18).toFloat(); setColor(selectedSurface)
             } else null
             icon.imageTintList=android.content.res.ColorStateList.valueOf(ink)
@@ -846,11 +879,21 @@ class MainActivity : AppCompatActivity() {
             val custom = prefs.contains("button_custom")
             val active = if (custom) color else accent
             val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-            val track = android.content.res.ColorStateList(states, intArrayOf(active, stroke))
-            val thumb = android.content.res.ColorStateList(states, intArrayOf(readableOn(active), secondary))
+            val track = android.content.res.ColorStateList(states,intArrayOf(android.graphics.Color.rgb(44,190,94),if(dark) 0xff535358.toInt() else 0xffc7c7cc.toInt()))
+            val thumb = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
             fun tintTree(view: View) {
                 when (view) {
                     is com.google.android.material.button.MaterialButton -> {
+                        if ((view.parent as? LinearLayout)?.parent === settingsPage) {
+                            view.backgroundTintList = android.content.res.ColorStateList.valueOf(0)
+                            view.setTextColor(readableAccent(active,surface))
+                            view.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                            view.setPaddingRelative(dp(16),dp(8),dp(16),dp(8))
+                            view.minHeight = dp(52)
+                            view.textSize = 16f
+                            view.isAllCaps = false
+                            return
+                        }
                         val fill = if (custom) color else neutral
                         val foreground = if(custom) readableOn(fill) else primary
                         view.backgroundTintList = android.content.res.ColorStateList.valueOf(fill)
@@ -894,7 +937,7 @@ class MainActivity : AppCompatActivity() {
                 styleTab(tab, i==currentTab)
             }
         }
-        settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
+        rows.addView(com.google.android.material.button.MaterialButton(this).apply {
             text="Cores prontas"; isAllCaps=false
             setOnClickListener {
                 val current=prefs.getString("accent_color","blue") ?: "blue"
@@ -905,7 +948,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         },LinearLayout.LayoutParams(-1,-2))
-        settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
+        rows.addView(com.google.android.material.button.MaterialButton(this).apply {
             text="Escolher qualquer cor"; isAllCaps=false
             setOnClickListener {
                 val picker=HueWheelView(this@MainActivity)
@@ -914,7 +957,7 @@ class MainActivity : AppCompatActivity() {
                 body.addView(TextView(this@MainActivity).apply { text="Seletor de cores"; textSize=20f; setTextColor(primary); setTypeface(null,android.graphics.Typeface.BOLD) })
                 body.addView(picker,LinearLayout.LayoutParams(-1,dp(250)).apply { topMargin=dp(12) })
                 val preview=View(this@MainActivity).apply { background=GradientDrawable().apply { cornerRadius=dp(14).toFloat(); setColor(accent) } }
-                body.addView(preview,LinearLayout.LayoutParams(-1,dp(42)).apply { topMargin=dp(8) })
+                body.addView(preview,LinearLayout.LayoutParams(-1,dp(42)))
                 val brightness=SeekBar(this@MainActivity).apply { max=100; progress=100; progressTintList=android.content.res.ColorStateList.valueOf(accent); thumbTintList=android.content.res.ColorStateList.valueOf(accent) }
                 body.addView(TextView(this@MainActivity).apply { text="Luminosidade"; textSize=13f; setTextColor(secondary); setPadding(0,dp(8),0,0) })
                 body.addView(brightness)
@@ -932,7 +975,7 @@ class MainActivity : AppCompatActivity() {
                 sheet.setContentView(body); sheet.show()
             }
         },LinearLayout.LayoutParams(-1,-2))
-        settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
+        rows.addView(com.google.android.material.button.MaterialButton(this).apply {
             text="Cor dos botões"; isAllCaps=false
             setOnClickListener {
                 val picker=HueWheelView(this@MainActivity)
@@ -964,8 +1007,8 @@ class MainActivity : AppCompatActivity() {
                 },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(10) })
                 sheet.setContentView(body); sheet.show()
             }
-        },LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
-        settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply {
+        },LinearLayout.LayoutParams(-1,-2))
+        rows.addView(com.google.android.material.button.MaterialButton(this).apply {
             text="Restaurar cores padrão"; isAllCaps=false
             setOnClickListener {
                 prefs.edit().remove("accent_custom").remove("button_custom").putString("accent_color","blue").apply()
@@ -975,8 +1018,9 @@ class MainActivity : AppCompatActivity() {
             }
         },LinearLayout.LayoutParams(-1,-2))
         section(settingsPage, "Conexão e manutenção")
+        rows = group()
         fun action(label: String, callback: () -> Unit) {
-            settingsPage.addView(com.google.android.material.button.MaterialButton(this).apply { text=label; isAllCaps=false; setOnClickListener { callback() } }, LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(6) })
+            rows.addView(com.google.android.material.button.MaterialButton(this).apply { text=label; isAllCaps=false; setOnClickListener { callback() } }, LinearLayout.LayoutParams(-1,-2))
         }
         val accessButton = com.google.android.material.button.MaterialButton(this).apply {
             text="Permissão de acesso às notificações"; isAllCaps=false
@@ -984,7 +1028,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         }
         notificationAccessAction = accessButton
-        settingsPage.addView(accessButton,LinearLayout.LayoutParams(-1,-2))
+        rows.addView(accessButton,LinearLayout.LayoutParams(-1,-2))
         action("Abrir configurações de Bluetooth") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
         section(settingsPage, "Atualizações")
         settingsPage.addView(updateCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
@@ -1055,7 +1099,18 @@ class MainActivity : AppCompatActivity() {
             settingsScroll.post { settingsScroll.scrollTo(0, savedInstanceState.getInt("ui_settings_scroll_y", 0)) }
         }
         // Keep the semantic light/dark colors and only restore explicit button preferences.
-        applyButtonColor(buttonColor, persist = false)
+        applyButtonColor(buttonColor, persist = false) 
+        (lastCustomNonConfigurationInstance as? ThemeFrame)?.let { it.bitmap.also { _ -> it.bitmap = null } }?.let { frame ->
+            val overlay = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_XY
+                setImageBitmap(frame)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            content.addView(overlay,FrameLayout.LayoutParams(-1,-1))
+            overlay.animate().alpha(0f).setDuration(220L).withEndAction {
+                content.removeView(overlay)
+            }.start()
+        }
     }
 
     private fun checkForAppUpdates(button: View?, status: TextView?) {
