@@ -228,11 +228,23 @@ class MainActivity : AppCompatActivity() {
         mediaElapsed = findViewById(R.id.mediaElapsed)
         mediaDuration = findViewById(R.id.mediaDuration)
         mediaProgress.max = 1000
+        mediaProgress.progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(
+            GradientDrawable().apply { cornerRadius = dp(5).toFloat(); setColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary)); alpha = 65 },
+            android.graphics.drawable.ClipDrawable(GradientDrawable().apply { cornerRadius = dp(5).toFloat(); setColor(ContextCompat.getColor(this@MainActivity, R.color.accent)) }, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)
+        )).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+            for (i in 0..1) { setLayerHeight(i, dp(8)); setLayerGravity(i, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL) }
+        }
+        mediaProgress.thumb = GradientDrawable().apply { shape = GradientDrawable.OVAL; setSize(dp(16), dp(16)); setColor(ContextCompat.getColor(this@MainActivity, R.color.accent)) }
+        mediaProgress.progressBackgroundTintList = null
+        mediaProgress.thumbOffset = dp(8)
         mediaProgress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {}
-            override fun onStartTrackingTouch(bar: SeekBar?) { isTrackingMediaProgress = true }
+            override fun onStartTrackingTouch(bar: SeekBar?) { isTrackingMediaProgress = true; bar?.animate()?.scaleY(1.18f)?.setDuration(140L)?.start() }
             override fun onStopTrackingTouch(bar: SeekBar?) {
                 isTrackingMediaProgress = false
+                bar?.animate()?.scaleY(1f)?.setDuration(260L)?.setInterpolator(android.view.animation.OvershootInterpolator(1.2f))?.start()
                 val controller = activeMediaController()
                 val duration = controller?.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
                 if (duration > 0L && bar != null) {
@@ -1044,10 +1056,20 @@ class MainActivity : AppCompatActivity() {
             view.layoutParams=view.layoutParams.apply { height=dp(72)+bottom }
             insets
         }
+        val indicator = View(this).apply {
+            background = GradientDrawable().apply { cornerRadius = dp(3).toFloat(); setColor(accent) }
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val navFrame = FrameLayout(this)
         val names = listOf("Início","Atividade","Ajustes")
         val icons = listOf(R.drawable.ic_tab_home,R.drawable.ic_tab_activity,R.drawable.ic_tab_settings)
         fun select(index: Int) {
             val previous = currentTab
+            if (previous != index) {
+                for (i in 0 until pages.childCount) {
+                    if (i != previous && i != index) pages.getChildAt(i).apply { animate().cancel(); visibility = View.GONE; translationX = 0f }
+                }
+            }
             val outgoing = pages.getChildAt(previous)
             val incoming = pages.getChildAt(index)
             currentTab = index
@@ -1065,8 +1087,8 @@ class MainActivity : AppCompatActivity() {
                         .withEndAction { page.visibility = View.GONE; page.translationX = 0f }.start()
                 }
                 incoming?.let { page ->
-                    page.animate().translationX(0f).setDuration(240L)
-                        .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start()
+                    page.animate().translationX(0f).setDuration(360L)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(0.65f)).start()
                 }
             } else {
                 home.visibility=if(index==0) View.VISIBLE else View.GONE
@@ -1075,6 +1097,23 @@ class MainActivity : AppCompatActivity() {
             }
             tabs.forEachIndexed { i, tab ->
                 styleTab(tab,i==index)
+                val icon = tab.getChildAt(0)
+                icon.animate().cancel()
+                icon.scaleX = 1f; icon.scaleY = 1f
+                if (i == index && previous != index) {
+                    icon.scaleX = 0.82f; icon.scaleY = 0.82f
+                    icon.animate().scaleX(1f).scaleY(1f).setDuration(380L)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(1.6f)).start()
+                }
+            }
+            nav.post {
+                val tab = tabs[currentTab]
+                val target = tab.left + (tab.width - indicator.width) / 2f
+                indicator.animate().cancel()
+                (indicator.background as GradientDrawable).setColor(accent)
+                if (previous == index) indicator.translationX = target
+                else indicator.animate().translationX(target).setDuration(380L)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(0.85f)).start()
             }
             if(index==1) { refreshDashboard(); usage.text=usageStats.text; history.text=historyText.text; diagnostics.text=diagnosticText.text }
         }
@@ -1091,7 +1130,9 @@ class MainActivity : AppCompatActivity() {
             }
             tabs.add(tab); nav.addView(tab,LinearLayout.LayoutParams(0,-1,1f))
         }
-        shell.addView(nav,LinearLayout.LayoutParams(-1,dp(72)))
+        navFrame.addView(nav, FrameLayout.LayoutParams(-1, -2))
+        navFrame.addView(indicator, FrameLayout.LayoutParams(dp(32), dp(4), Gravity.TOP or Gravity.LEFT))
+        shell.addView(navFrame, LinearLayout.LayoutParams(-1,-2))
         content.addView(shell)
         select(currentTab)
         if (savedInstanceState != null) {
@@ -1671,7 +1712,7 @@ class MainActivity : AppCompatActivity() {
         // The sung portion must always have strong contrast: white on dark surfaces,
         // near-black on light surfaces. The unsung portion remains softly muted.
         val activeFillColor = if (darkMode) android.graphics.Color.WHITE else android.graphics.Color.rgb(23, 33, 43)
-        val dimColor = ContextCompat.getColor(this, R.color.text_secondary)
+        val dimColor = androidx.core.graphics.ColorUtils.blendARGB(activeFillColor, ContextCompat.getColor(this, R.color.card), 0.72f)
         val activeBaseColor = dimColor
 
         lyricViews.forEachIndexed { i, view ->
@@ -1703,18 +1744,20 @@ class MainActivity : AppCompatActivity() {
                     if (previousIndex != index) {
                         view.scaleX = 0.99f
                         view.scaleY = 0.99f
-                        view.animate().scaleX(1.02f).scaleY(1.02f).setDuration(420L).start()
+                        view.animate().scaleX(1.02f).scaleY(1.02f).setDuration(420L).setInterpolator(android.view.animation.OvershootInterpolator(1.1f)).start()
                     }
                     view.invalidate()
                 }
                 i < index -> {
                     view.paint.shader = null
                     view.setTextColor(dimColor)
+                    if (previousIndex != index) { view.animate().cancel(); view.scaleX = 1f; view.scaleY = 1f }
                     view.alpha = 1f
                 }
                 else -> {
                     view.paint.shader = null
                     view.setTextColor(dimColor)
+                    if (previousIndex != index) { view.animate().cancel(); view.scaleX = 1f; view.scaleY = 1f }
                     view.alpha = 1f
                 }
             }
